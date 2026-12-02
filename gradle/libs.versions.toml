@@ -14,7 +14,7 @@
 # thing standing between a green build and a silently raised published floor.
 
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # Kotlin language/api floor for published modules. Set lower than `kotlin`
 # so consumers on an older Kotlin can still link against our artifacts —
 # tapmoc enforces this and fails the build if a transitive API dep raises
