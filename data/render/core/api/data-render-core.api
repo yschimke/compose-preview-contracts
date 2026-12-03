@@ -669,7 +669,7 @@ public final class ee/schimke/composeai/data/render/extensions/CommonDataProduct
 }
 
 public abstract interface class ee/schimke/composeai/data/render/extensions/DataExtension {
-	public fun getDefaultConstraints ()Lee/schimke/composeai/data/render/extensions/DataExtensionConstraints;
+	public abstract fun getDefaultConstraints ()Lee/schimke/composeai/data/render/extensions/DataExtensionConstraints;
 	public abstract fun getId-6nMuUE8 ()Ljava/lang/String;
 	public abstract fun plan (Ljava/lang/Object;)Lee/schimke/composeai/data/render/extensions/PlannedDataExtension;
 }
@@ -878,7 +878,7 @@ public abstract interface class ee/schimke/composeai/data/render/extensions/Data
 
 public abstract interface class ee/schimke/composeai/data/render/extensions/DataProductSource {
 	public abstract fun get (Lee/schimke/composeai/data/render/extensions/DataProductKey;)Ljava/lang/Object;
-	public fun require (Lee/schimke/composeai/data/render/extensions/DataProductKey;)Ljava/lang/Object;
+	public abstract fun require (Lee/schimke/composeai/data/render/extensions/DataProductKey;)Ljava/lang/Object;
 }
 
 public final class ee/schimke/composeai/data/render/extensions/DataProductSource$DefaultImpls {
@@ -886,7 +886,7 @@ public final class ee/schimke/composeai/data/render/extensions/DataProductSource
 }
 
 public abstract interface class ee/schimke/composeai/data/render/extensions/DataProductStore : ee/schimke/composeai/data/render/extensions/DataProductSink, ee/schimke/composeai/data/render/extensions/DataProductSource {
-	public fun scopedFor (Lee/schimke/composeai/data/render/extensions/PlannedDataExtension;)Lee/schimke/composeai/data/render/extensions/DataProductStore;
+	public abstract fun scopedFor (Lee/schimke/composeai/data/render/extensions/PlannedDataExtension;)Lee/schimke/composeai/data/render/extensions/DataProductStore;
 }
 
 public final class ee/schimke/composeai/data/render/extensions/DataProductStore$DefaultImpls {
@@ -987,9 +987,9 @@ public abstract interface class ee/schimke/composeai/data/render/extensions/Plan
 	public abstract fun getConstraints ()Lee/schimke/composeai/data/render/extensions/DataExtensionConstraints;
 	public abstract fun getHooks ()Ljava/util/Set;
 	public abstract fun getId-6nMuUE8 ()Ljava/lang/String;
-	public fun getInputs ()Ljava/util/Set;
-	public fun getOutputs ()Ljava/util/Set;
-	public fun getTargets ()Ljava/util/Set;
+	public abstract fun getInputs ()Ljava/util/Set;
+	public abstract fun getOutputs ()Ljava/util/Set;
+	public abstract fun getTargets ()Ljava/util/Set;
 }
 
 public final class ee/schimke/composeai/data/render/extensions/PlannedDataExtension$DefaultImpls {
@@ -1016,7 +1016,7 @@ public final class ee/schimke/composeai/data/render/extensions/PreviewWrapperSub
 }
 
 public abstract interface class ee/schimke/composeai/data/render/extensions/PreviewWrapperSubstitutionProvider {
-	public fun isStructural (Ljava/lang/String;)Z
+	public abstract fun isStructural (Ljava/lang/String;)Z
 	public abstract fun substituteFor (Ljava/lang/String;)Ljava/lang/Class;
 }
 
@@ -1089,7 +1089,7 @@ public final class ee/schimke/composeai/data/render/extensions/RenderSemanticsSn
 
 public abstract interface class ee/schimke/composeai/data/render/extensions/RenderSession {
 	public abstract fun getAppliedExtensionIds ()Ljava/util/Set;
-	public fun isApplied-b4w2t7o (Ljava/lang/String;)Z
+	public abstract fun isApplied-b4w2t7o (Ljava/lang/String;)Z
 }
 
 public final class ee/schimke/composeai/data/render/extensions/RenderSession$DefaultImpls {
@@ -1097,8 +1097,8 @@ public final class ee/schimke/composeai/data/render/extensions/RenderSession$Def
 }
 
 public abstract interface class ee/schimke/composeai/data/render/extensions/RenderSessionParticipant {
-	public fun configureSession (Lee/schimke/composeai/data/render/extensions/RenderSession;)V
-	public fun validateSession (Lee/schimke/composeai/data/render/extensions/RenderSession;)V
+	public abstract fun configureSession (Lee/schimke/composeai/data/render/extensions/RenderSession;)V
+	public abstract fun validateSession (Lee/schimke/composeai/data/render/extensions/RenderSession;)V
 }
 
 public final class ee/schimke/composeai/data/render/extensions/RenderSessionParticipant$DefaultImpls {
