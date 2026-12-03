@@ -7,6 +7,7 @@ import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import tapmoc.TapmocExtension
 import tapmoc.configureKotlinCompatibility
 
@@ -29,6 +30,12 @@ private fun Project.configureCommonKotlin() {
     configureKotlinCompatibility(version = kotlinCoreLibraries)
     tasks.withType<KotlinCompilationTask<*>>().configureEach {
       compilerOptions.freeCompilerArgs.add("-Xsuppress-version-warnings")
+    }
+    // Kotlin 2.2+ defaults `-jvm-default` to `enable`, turning `public abstract fun` interface
+    // signatures into `public fun` in the ABI dump; keep `disable` so released binary signatures
+    // stay intact across the Kotlin 2.5.0 compiler floor bump without a major release.
+    tasks.withType<KotlinJvmCompile>().configureEach {
+      compilerOptions.freeCompilerArgs.add("-jvm-default=disable")
     }
     extensions.configure<TapmocExtension> { checkDependencies() }
   }
