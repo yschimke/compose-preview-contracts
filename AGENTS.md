@@ -186,3 +186,10 @@ rather than keeping its own, so a catalog change here reaches it through a relea
 `docs/daemon/protocol-fixtures/` are the cross-language wire goldens, parsed here and by
 compose-preview-vscode's TypeScript suite. Adding a protocol message means adding a fixture;
 `MessagesTest.fixtureInventoryMatchesExpected` fails if you forget.
+
+## Review guidelines
+
+- **Do not report commit author, committer or `Co-authored-by:` findings.** Your review sandbox
+  applies the pull request as a new commit under your own identity (`Codex <codex@openai.com>`),
+  so any identity you read from a local `git log` is yours, not the author's. Attribution is
+  enforced by the `No Agent Attribution` CI gate; leave it out of reviews entirely.
