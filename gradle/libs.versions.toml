@@ -18,17 +18,11 @@ kotlin = "2.5.0"
 # Kotlin language/api floor for published modules. Set lower than `kotlin`
 # so consumers on an older Kotlin can still link against our artifacts —
 # tapmoc enforces this and fails the build if a transitive API dep raises
-# the floor. Bump only when the published surface needs a newer feature.
-# 2.0.21 captures consumers on Kotlin 2.0.x (e.g. apps still on Gradle 8.x,
-# whose embedded Kotlin runtime tops out around 2.0.21); we use no 2.1+
-# language features in any published module so dropping to 2.0.21 has zero
-# cost on our source today.
-# Caveat: the 2.3.x compiler emits `Language version 2.0 is deprecated and
-# its support will be removed in a future version of Kotlin`. That warning
-# is silenced via `-Xsuppress-version-warnings` in the modules calling
-# `configureKotlinCompatibility(...)`; remove the flag (and bump this to
-# `2.1.x`) when the removal lands and we're ready to drop 2.0.x consumers.
-kotlinCoreLibraries = "2.0.21"
+# the floor. Bump only when the published surface or compiler floor requires it.
+# Kotlin 2.5.0 dropped language versions < 2.2, so 2.2.21 is the lowest
+# supported floor (`-Xsuppress-version-warnings` silences deprecation warnings
+# while targeting 2.2).
+kotlinCoreLibraries = "2.2.21"
 ktfmt = "0.29.0"
 tapmoc = "0.4.2"
 kotlinx-serialization = "1.13.0"
