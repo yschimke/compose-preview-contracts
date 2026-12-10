@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.48.1](https://github.com/yschimke/compose-preview-contracts/compare/v3.48.0...v3.48.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** update kotlin to v2.5.0 ([#251](https://github.com/yschimke/compose-preview-contracts/issues/251)) ([9f4e136](https://github.com/yschimke/compose-preview-contracts/commit/9f4e136dc04217465542c360ec4d9605c4d66696))
+
 ## [3.48.0](https://github.com/yschimke/compose-preview-contracts/compare/v3.47.0...v3.48.0) (2026-11-29)
 
 
