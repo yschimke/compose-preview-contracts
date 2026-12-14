@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.49.1](https://github.com/yschimke/compose-preview-contracts/compare/v3.49.0...v3.49.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **build:** build with Kotlin 2.4 so 2.4 consumers can read the Wasm klibs ([#261](https://github.com/yschimke/compose-preview-contracts/issues/261)) ([5343169](https://github.com/yschimke/compose-preview-contracts/commit/534316995137b2f737f3313b3e4d0e52b91a41b2))
+
 ## [3.49.0](https://github.com/yschimke/compose-preview-contracts/compare/v3.48.0...v3.49.0) (2026-12-14)
 
 
