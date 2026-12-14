@@ -2402,6 +2402,7 @@ public final class ee/schimke/composeai/discovery/UiBuilderPolicyFile {
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component20 ()Ljava/util/Map;
 	public final fun component21 ()Lkotlinx/serialization/json/JsonElement;
+	public final fun component22 ()Lkotlinx/serialization/json/JsonElement;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Ljava/lang/String;
@@ -2428,6 +2429,7 @@ public final class ee/schimke/composeai/discovery/UiBuilderPolicyFile {
 	public final fun getPlatform ()Ljava/lang/String;
 	public final fun getPlatformLabel ()Ljava/lang/String;
 	public final fun getPreviewSurfaces ()Lkotlinx/serialization/json/JsonElement;
+	public final fun getRemoteJson ()Lkotlinx/serialization/json/JsonElement;
 	public final fun getSchema ()Ljava/lang/String;
 	public final fun getSupersedes ()Lkotlinx/serialization/json/JsonElement;
 	public final fun getTemplates ()Ljava/util/List;
@@ -2468,6 +2470,7 @@ public final class ee/schimke/composeai/discovery/UiBuilderPolicyFile$Builder {
 	public final fun getPlatform ()Ljava/lang/String;
 	public final fun getPlatformLabel ()Ljava/lang/String;
 	public final fun getPreviewSurfaces ()Lkotlinx/serialization/json/JsonElement;
+	public final fun getRemoteJson ()Lkotlinx/serialization/json/JsonElement;
 	public final fun getSchema ()Ljava/lang/String;
 	public final fun getSupersedes ()Lkotlinx/serialization/json/JsonElement;
 	public final fun getTemplates ()Ljava/util/List;
@@ -2489,6 +2492,7 @@ public final class ee/schimke/composeai/discovery/UiBuilderPolicyFile$Builder {
 	public final fun setPlatform (Ljava/lang/String;)V
 	public final fun setPlatformLabel (Ljava/lang/String;)V
 	public final fun setPreviewSurfaces (Lkotlinx/serialization/json/JsonElement;)V
+	public final fun setRemoteJson (Lkotlinx/serialization/json/JsonElement;)V
 	public final fun setSchema (Ljava/lang/String;)V
 	public final fun setSupersedes (Lkotlinx/serialization/json/JsonElement;)V
 	public final fun setTemplates (Ljava/util/List;)V
@@ -2549,6 +2553,7 @@ public final class ee/schimke/composeai/discovery/UiBuilderStatusSemantics {
 	public final fun component15 ()Ljava/util/Map;
 	public final fun component16 ()Ljava/util/Map;
 	public final fun component17 ()Lkotlinx/serialization/json/JsonElement;
+	public final fun component18 ()Lkotlinx/serialization/json/JsonElement;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Lkotlinx/serialization/json/JsonElement;
@@ -2573,6 +2578,7 @@ public final class ee/schimke/composeai/discovery/UiBuilderStatusSemantics {
 	public final fun getPlatform ()Ljava/lang/String;
 	public final fun getPlatformLabel ()Ljava/lang/String;
 	public final fun getPreviewSurfaces ()Lkotlinx/serialization/json/JsonElement;
+	public final fun getRemoteJson ()Lkotlinx/serialization/json/JsonElement;
 	public final fun getSupersedes ()Lkotlinx/serialization/json/JsonElement;
 	public final fun getTemplates ()Ljava/util/List;
 	public fun hashCode ()I
@@ -2609,6 +2615,7 @@ public final class ee/schimke/composeai/discovery/UiBuilderStatusSemantics$Build
 	public final fun getPlatform ()Ljava/lang/String;
 	public final fun getPlatformLabel ()Ljava/lang/String;
 	public final fun getPreviewSurfaces ()Lkotlinx/serialization/json/JsonElement;
+	public final fun getRemoteJson ()Lkotlinx/serialization/json/JsonElement;
 	public final fun getSupersedes ()Lkotlinx/serialization/json/JsonElement;
 	public final fun getTemplates ()Ljava/util/List;
 	public final fun setAssetRegistry (Lkotlinx/serialization/json/JsonElement;)V
@@ -2626,6 +2633,7 @@ public final class ee/schimke/composeai/discovery/UiBuilderStatusSemantics$Build
 	public final fun setPlatform (Ljava/lang/String;)V
 	public final fun setPlatformLabel (Ljava/lang/String;)V
 	public final fun setPreviewSurfaces (Lkotlinx/serialization/json/JsonElement;)V
+	public final fun setRemoteJson (Lkotlinx/serialization/json/JsonElement;)V
 	public final fun setSupersedes (Lkotlinx/serialization/json/JsonElement;)V
 	public final fun setTemplates (Ljava/util/List;)V
 }

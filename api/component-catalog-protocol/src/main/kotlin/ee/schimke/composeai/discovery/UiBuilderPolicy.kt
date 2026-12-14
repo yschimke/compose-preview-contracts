@@ -119,6 +119,14 @@ internal constructor(
    * design-parity's policy validator checks it.
    */
   public val designTokens: JsonElement? = null,
+  /**
+   * Remote JSON lowerings this catalog declares for its own components, carried verbatim for the UI
+   * builder's Remote document exporter (`RemoteJsonRecipeBook`, which reads
+   * `statusSemantics.remoteJson`). Shaped `{ "schema": "compose-ui-builder-remote-json-recipes/v1",
+   * "colors": { … }, "recipes": { "<builder id>": { … } } }`. Data, never code: the exporter
+   * expands each recipe's template into authoring JSON and the host's compiler checks the result.
+   */
+  public val remoteJson: JsonElement? = null,
 ) {
   /** Additive construction API; future optional fields do not replace a public constructor. */
   public class Builder(
@@ -144,6 +152,7 @@ internal constructor(
     public var supersedes: JsonElement? = null
     public var components: Map<String, UiBuilderAuthoredComponent> = emptyMap()
     public var designTokens: JsonElement? = null
+    public var remoteJson: JsonElement? = null
 
     public fun build(): UiBuilderPolicyFile =
       UiBuilderPolicyFile(
@@ -168,6 +177,7 @@ internal constructor(
         supersedes,
         components,
         designTokens,
+        remoteJson,
       )
   }
 
@@ -193,6 +203,7 @@ internal constructor(
       it.supersedes = supersedes
       it.components = components
       it.designTokens = designTokens
+      it.remoteJson = remoteJson
     }
 }
 

@@ -152,6 +152,35 @@ class CatalogWireTest {
   }
 
   @Test
+  fun remoteJsonRecipesTravelVerbatimOnThePolicyAndTheSemantics() {
+    val recipes =
+      """{"schema":"compose-ui-builder-remote-json-recipes/v1",""" +
+        """"colors":{"primary":{"name":"WearM3.primary","value":"#FFE9DDFF"}},""" +
+        """"recipes":{"remote-m3/remote-text":{"component":"text","body":{"text":{"${'$'}text":"text"}}}}}"""
+    val policy =
+      authored.decodeFromString(
+        UiBuilderPolicyFile.serializer(),
+        """{"schema":"$UI_BUILDER_POLICY_SCHEMA","platform":"remote-compose","remoteJson":$recipes}""",
+      )
+    assertEquals(authored.parseToJsonElement(recipes), policy.remoteJson)
+    assertEquals(policy, policy.newBuilder().build())
+    val reencoded =
+      authored.parseToJsonElement(authored.encodeToString(UiBuilderPolicyFile.serializer(), policy))
+    assertEquals(authored.parseToJsonElement(recipes), (reencoded as JsonObject)["remoteJson"])
+
+    val semantics =
+      UiBuilderStatusSemantics.Builder(
+          "remote-compose",
+          "RemoteCompose",
+          "remote-m3/",
+          UiBuilderComponentMenu.Builder().build(),
+        )
+        .also { it.remoteJson = policy.remoteJson }
+        .build()
+    assertEquals(policy.remoteJson, semantics.newBuilder().build().remoteJson)
+  }
+
+  @Test
   fun templateEntryIsAPathOrAnObject() {
     val text =
       """
