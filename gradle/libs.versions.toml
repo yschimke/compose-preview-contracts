@@ -14,13 +14,16 @@
 # thing standing between a green build and a silently raised published floor.
 
 [versions]
-kotlin = "2.5.0"
+# Held below 2.5 (renovate.json): a Kotlin 2.5 build writes Wasm klibs at ABI
+# 2.5.0, which compose-ai-tools and remote-m3-catalog (both held on 2.4) cannot
+# read. Contracts 3.49.0 shipped that way and broke their Wasm compilations.
+kotlin = "2.4.21"
 # Kotlin language/api floor for published modules. Set lower than `kotlin`
 # so consumers on an older Kotlin can still link against our artifacts —
 # tapmoc enforces this and fails the build if a transitive API dep raises
 # the floor. Bump only when the published surface or compiler floor requires it.
-# Kotlin 2.5.0 dropped language versions < 2.2, so 2.2.21 is the lowest
-# supported floor (`-Xsuppress-version-warnings` silences deprecation warnings
+# Kotlin 2.5.0 drops language versions < 2.2, so 2.2.21 stays the floor
+# that survives the move to 2.5 (`-Xsuppress-version-warnings` silences deprecation warnings
 # while targeting 2.2).
 kotlinCoreLibraries = "2.2.21"
 ktfmt = "0.29.0"
