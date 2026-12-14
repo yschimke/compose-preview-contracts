@@ -15,6 +15,7 @@
   },
   "statusSemantics": {
     "designTokens": null,
+    "remoteJson": null,
     "platform": "remote-compose",
     "platformLabel": "RemoteCompose",
     "componentIdPrefix": "remote-m3/",
