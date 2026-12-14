@@ -3,5 +3,17 @@
   "extends": [
     "github>yschimke/renovate-config"
   ],
-  "platformAutomerge": true
+  "platformAutomerge": true,
+  "packageRules": [
+    {
+      "description": "Hold Kotlin below 2.5.0 until the consumers move. A Kotlin 2.5 build writes Wasm klibs at ABI 2.5.0, and a 2.4 compiler refuses them ('Incompatible ABI version 2.5.0 ... can consume libraries having ABI version <= 2.4.0'). compose-ai-tools holds Kotlin below 2.5 in its own renovate.json, and remote-m3-catalog builds on 2.4; contracts 3.49.0 was built with 2.5.0 and broke both. Remove once compose-ai-tools lifts its hold.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "/^org\\.jetbrains\\.kotlin($|[.:])/"
+      ],
+      "allowedVersions": "/^2\\.[0-4]\\.[0-9]+$/"
+    }
+  ]
 }
