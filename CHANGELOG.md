@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.50.0](https://github.com/yschimke/compose-preview-contracts/compare/v3.49.1...v3.50.0) (2026-12-16)
+
+
+### Features
+
+* **agent-grants:** add the ui-builder-repair capability ([#263](https://github.com/yschimke/compose-preview-contracts/issues/263)) ([4fcf7b5](https://github.com/yschimke/compose-preview-contracts/commit/4fcf7b5787760d7f036770fcfd7fa7c0309b7914))
+
 ## [3.49.1](https://github.com/yschimke/compose-preview-contracts/compare/v3.49.0...v3.49.1) (2026-12-14)
 
 
