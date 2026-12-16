@@ -102,6 +102,23 @@ public enum class AgentGrantCapability(
   UI_BUILDER_REPAIR(
     "ui-builder-repair",
     "Repair UI builder designs you own that the server cannot read, dropping edits the damage lost",
+  ),
+
+  /**
+   * Repair or permanently delete **any** design the server cannot serve, whoever owns it: one whose
+   * stored files would not read, or one whose document no longer opens (its catalog, say).
+   *
+   * The operator's recovery, handed to an agent, so the server honours it only on a grant a
+   * configured UI-builder administrator approved; anybody else's approval of it does nothing. It
+   * still never reaches a design the server serves, so it cannot read, edit or delete working
+   * designs, however they are shared. It is apart from [UI_BUILDER_REPAIR], which repairs only the
+   * principal's own designs, and from [UI_BUILDER_DESTRUCTIVE], which deletes only theirs and only
+   * to the trash: a delete here is permanent, because a design nobody can open has nothing to
+   * restore into.
+   */
+  UI_BUILDER_ADMIN_REPAIR(
+    "ui-builder-admin-repair",
+    "As a UI builder administrator, repair or permanently delete any design the server cannot open",
   );
 
   public companion object {

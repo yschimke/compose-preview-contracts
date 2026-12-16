@@ -29,6 +29,7 @@ class AgentGrantCapabilityTest {
         "ui-builder-destructive",
         "ui-builder-publish",
         "ui-builder-repair",
+        "ui-builder-admin-repair",
       ),
       AgentGrantCapability.wireNames(AgentGrantCapability.entries.toSet()),
     )
@@ -87,6 +88,21 @@ class AgentGrantCapabilityTest {
   }
 
   @Test
+  fun `admin repair is its own capability, never implied by any other`() {
+    assertEquals(
+      AgentGrantCapability.UI_BUILDER_ADMIN_REPAIR,
+      AgentGrantCapability.parse("ui-builder-admin-repair"),
+    )
+    assertFalse(
+      AgentGrantCapability.UI_BUILDER_ADMIN_REPAIR in
+        AgentGrantCapability.parseAll(
+          "images, ui-builder-read, ui-builder-write, ui-builder-export, ui-builder-destructive, " +
+            "ui-builder-publish, ui-builder-repair",
+        ),
+    )
+  }
+
+  @Test
   fun `every capability round-trips through its wire name`() {
     AgentGrantCapability.entries.forEach { capability ->
       assertEquals(capability, AgentGrantCapability.parse(capability.wire))
@@ -107,6 +123,7 @@ class AgentGrantCapabilityTest {
         AgentGrantCapability.UI_BUILDER_DESTRUCTIVE,
         AgentGrantCapability.UI_BUILDER_PUBLISH,
         AgentGrantCapability.UI_BUILDER_REPAIR,
+        AgentGrantCapability.UI_BUILDER_ADMIN_REPAIR,
       )
     AgentGrantScope.entries.forEach { scope ->
       uiBuilderCapabilities.forEach { capability ->
