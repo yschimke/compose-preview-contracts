@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.51.0](https://github.com/yschimke/compose-preview-contracts/compare/v3.50.0...v3.51.0) (2026-12-16)
+
+
+### Features
+
+* **agent-grants:** add the ui-builder-admin-repair capability ([#266](https://github.com/yschimke/compose-preview-contracts/issues/266)) ([d165502](https://github.com/yschimke/compose-preview-contracts/commit/d1655024115a059937b4f79d9650f9e4f0421fc1))
+
 ## [3.50.0](https://github.com/yschimke/compose-preview-contracts/compare/v3.49.1...v3.50.0) (2026-12-16)
 
 
