@@ -87,6 +87,21 @@ public enum class AgentGrantCapability(
   UI_BUILDER_PUBLISH(
     "ui-builder-publish",
     "Publish this account's watch faces to watches, including to every watch for public designs",
+  ),
+
+  /**
+   * Repair the principal's designs that the server cannot read: copy out a damaged design's stored
+   * files and put them back, cutting a damaged journal back to its last whole record.
+   *
+   * Recovery, not editing. It only ever reaches a design the server has quarantined because its
+   * stored files would not read, never one it serves, and only one the principal owns. What it can
+   * cost is the edits recorded after the damage (a salvage drops them, and says how much), so it is
+   * a box of its own rather than part of [UI_BUILDER_WRITE], which edits through the design
+   * service's history and loses nothing, or [UI_BUILDER_DESTRUCTIVE], which removes a design whole.
+   */
+  UI_BUILDER_REPAIR(
+    "ui-builder-repair",
+    "Repair UI builder designs you own that the server cannot read, dropping edits the damage lost",
   );
 
   public companion object {
