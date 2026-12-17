@@ -313,6 +313,10 @@ internal constructor(
  *   `AnimatedVisibility` is declared on `ColumnScope`, so printing it at file scope is an
  *   unresolved reference rather than a style choice. Only meaningful when
  *   [ComponentRecord.signatureKnown].
+ * @property ownerIsObject true when the composable is a member of a Kotlin `object` ([jvmOwner]),
+ *   so a call site qualifies it by the object (`SearchBarDefaults.InputField(…)`) instead of
+ *   needing an instance. False for a top-level function and for a member of a class, which a call
+ *   site cannot reach without one.
  */
 @Serializable
 @ConsistentCopyVisibility
@@ -327,6 +331,7 @@ internal constructor(
   public val sourceFile: String? = null,
   public val docs: String = "unavailable",
   public val receiver: String? = null,
+  public val ownerIsObject: Boolean = false,
 ) {
   /** Additive construction API; future optional fields do not replace a public constructor. */
   public class Builder(
@@ -340,6 +345,7 @@ internal constructor(
     public var sourceFile: String? = null
     public var docs: String = "unavailable"
     public var receiver: String? = null
+    public var ownerIsObject: Boolean = false
 
     public fun build(): ComponentSymbol =
       ComponentSymbol(
@@ -352,6 +358,7 @@ internal constructor(
         sourceFile,
         docs,
         receiver,
+        ownerIsObject,
       )
   }
 
@@ -363,6 +370,7 @@ internal constructor(
       it.sourceFile = sourceFile
       it.docs = docs
       it.receiver = receiver
+      it.ownerIsObject = ownerIsObject
     }
 }
 

@@ -17,7 +17,8 @@
         "descriptor": "(Landroidx/compose/remote/creation/compose/action/Action;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/remote/creation/compose/modifier/RemoteModifier;Landroidx/compose/remote/creation/compose/state/RemoteBoolean;Landroidx/compose/remote/creation/compose/shapes/RemoteShape;Landroidx/wear/compose/remote/material3/RemoteCardColors;Landroidx/wear/compose/remote/material3/RemoteBorderStroke;Landroidx/compose/remote/creation/compose/layout/RemotePaddingValues;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V",
         "sourceFile": null,
         "docs": "unavailable",
-        "receiver": null
+        "receiver": null,
+        "ownerIsObject": false
       },
       "parameters": [
         {
@@ -322,7 +323,8 @@
         "descriptor": "(Landroidx/compose/remote/creation/compose/modifier/RemoteModifier;Landroidx/compose/remote/creation/compose/state/RemoteDp;Landroidx/compose/remote/creation/compose/layout/RemotePaddingValues;Landroidx/compose/remote/creation/compose/layout/RemoteAlignment$Vertical;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V",
         "sourceFile": null,
         "docs": "unavailable",
-        "receiver": null
+        "receiver": null,
+        "ownerIsObject": false
       },
       "parameters": [
         {
@@ -447,7 +449,8 @@
         "descriptor": "(Landroidx/compose/remote/creation/compose/action/Action;Landroidx/compose/remote/creation/compose/modifier/RemoteModifier;Landroidx/compose/remote/creation/compose/state/RemoteBoolean;Landroidx/wear/compose/remote/material3/RemoteButtonColors;Landroidx/compose/remote/creation/compose/shapes/RemoteShape;Landroidx/compose/remote/creation/compose/layout/RemotePaddingValues;Landroidx/compose/remote/creation/compose/state/RemoteDp;Landroidx/compose/remote/creation/compose/state/RemoteColor;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V",
         "sourceFile": null,
         "docs": "unavailable",
-        "receiver": null
+        "receiver": null,
+        "ownerIsObject": false
       },
       "parameters": [
         {

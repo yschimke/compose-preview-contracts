@@ -422,6 +422,30 @@ class CatalogWireTest {
   }
 
   @Test
+  fun anObjectMemberSymbolRoundTripsAndALegacySymbolIsNotOne() {
+    val member =
+      ComponentSymbol.Builder(
+          "androidx.compose.material3.SearchBarDefaults",
+          "androidx.compose.material3.SearchBarDefaults.InputField",
+          "InputField",
+          ComponentOrigin.LIBRARY,
+        )
+        .apply { ownerIsObject = true }
+        .build()
+    val encoded = generated.encodeToJsonElement(ComponentSymbol.serializer(), member)
+    assertEquals(JsonPrimitive(true), (encoded as JsonObject)["ownerIsObject"])
+    assertEquals(member, generated.decodeFromJsonElement(ComponentSymbol.serializer(), encoded))
+    assertEquals(member, member.newBuilder().build())
+    // A symbol written before the field existed is a top-level function or a class member.
+    val legacy =
+      authored.decodeFromString(
+        ComponentSymbol.serializer(),
+        """{"jvmOwner":"a.ButtonKt","callable":"a.Button","name":"Button","origin":"LIBRARY"}""",
+      )
+    assertEquals(false, legacy.ownerIsObject)
+  }
+
+  @Test
   fun anExportProjectionIsCarriedVerbatimAndLeftOutWhenAbsent() {
     val projection =
       Json.parseToJsonElement(
