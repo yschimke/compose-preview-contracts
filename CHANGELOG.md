@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.0](https://github.com/yschimke/compose-preview-contracts/compare/v3.51.0...v3.52.0) (2026-12-17)
+
+
+### Features
+
+* **component-catalog:** record that a composable is a member of an object ([#268](https://github.com/yschimke/compose-preview-contracts/issues/268)) ([5cb2803](https://github.com/yschimke/compose-preview-contracts/commit/5cb2803c45f0f63331b8147c1144ea191824dd67))
+
 ## [3.51.0](https://github.com/yschimke/compose-preview-contracts/compare/v3.50.0...v3.51.0) (2026-12-16)
 
 
