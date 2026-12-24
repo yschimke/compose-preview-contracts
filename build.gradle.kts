@@ -5,6 +5,8 @@ plugins {
   // Loaded into the root scope so every publishing module shares the plugin's ClassLoader and
   // Gradle can share the MavenCentral build service across them.
   alias(libs.plugins.maven.publish) apply false
+  // Likewise: tapmoc's checks share one build service.
+  alias(libs.plugins.tapmoc) apply false
 }
 
 // The publish task path for each module this build publishes, as `<task>\t<module dir>` rows.

@@ -3,7 +3,6 @@ plugins {
   id("composeai.maven-publishing")
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.serialization)
-  alias(libs.plugins.tapmoc)
 }
 
 dependencies {
@@ -37,6 +36,11 @@ kotlin {
   // annotations preserve the existing surface rather than changing it — narrowing any of these to
   // `internal` would be a breaking change and is deliberately not part of this pass.
   explicitApi()
+
+  // Kotlin 2.2+ defaults `-jvm-default` to `enable`, turning `public abstract fun` interface
+  // signatures into `public fun` in the ABI dump; keep `disable` so this module's released binary
+  // signatures stay intact.
+  compilerOptions { freeCompilerArgs.add("-jvm-default=disable") }
 
   // ABI dump gate, following `:rc-player-*` and `:daemon-client`. `checkKotlinAbi` diffs the real
   // public ABI against the committed dump in `api/`, so a surface change is a diff in review rather
