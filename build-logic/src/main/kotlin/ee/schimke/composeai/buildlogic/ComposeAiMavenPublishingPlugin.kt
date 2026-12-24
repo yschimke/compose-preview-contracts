@@ -31,6 +31,13 @@ class ComposeAiMavenPublishingPlugin : Plugin<Project> {
   override fun apply(project: Project) {
     project.pluginManager.apply("composeai.jvm-conventions")
     project.pluginManager.apply("composeai.kotlin-conventions")
+    // Makes the Kotlin conventions build every published module for the catalog's
+    // `kotlinCoreLibraries`. It has to follow the Kotlin plugin, which a module may apply after this.
+    listOf("org.jetbrains.kotlin.jvm", "org.jetbrains.kotlin.multiplatform").forEach { kotlin ->
+      project.pluginManager.withPlugin(kotlin) {
+        project.pluginManager.apply("com.gradleup.tapmoc")
+      }
+    }
     project.pluginManager.apply("maven-publish")
     project.pluginManager.apply("com.vanniktech.maven.publish")
 
