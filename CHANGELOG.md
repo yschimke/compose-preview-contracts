@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.1](https://github.com/yschimke/compose-preview-contracts/compare/v3.52.0...v3.52.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* build every published library for Kotlin 2.2 ([#272](https://github.com/yschimke/compose-preview-contracts/issues/272)) ([5c77f32](https://github.com/yschimke/compose-preview-contracts/commit/5c77f326c605b4f01e46e62eeddb9e41e655056e))
+
 ## [3.52.0](https://github.com/yschimke/compose-preview-contracts/compare/v3.51.0...v3.52.0) (2026-12-17)
 
 
