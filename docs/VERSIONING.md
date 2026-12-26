@@ -231,8 +231,8 @@ and the BOM name it there (`PublishedVersions.resolve`). A module publishes when
    `src/testFixtures` does not) cannot reach its artifact and does not count;
 2. **a module it depends on publishes**, transitively, so a POM never names a sibling version that
    was not uploaded; or
-3. **a shared build input changed**: `build-logic/` (except `build-logic/src/test/`), `gradle/`,
-   the wrapper, `settings.gradle.kts` or the root `build.gradle.kts`. These publish everything,
+3. **a shared build input changed**: `build-logic/` (except its tests and settings), `gradle/` (except the wrapper),
+   `settings.gradle.kts` or the root `build.gradle.kts`. These publish everything,
    with one narrowing — the version catalog.
 
 **The version catalog is diffed entry by entry** (`gradle/libs.versions.toml` at the module's
