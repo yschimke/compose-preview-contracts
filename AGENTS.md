@@ -77,6 +77,15 @@ wire contract therefore reaches that repository only through a release — chang
 then bump `composeaiContractsVersion` there. That is the cost the split bought, and the reason
 an ABI break is expensive: see [`docs/VERSIONING.md`](docs/VERSIONING.md).
 
+**Write tests with TestBalloon**, asserting with `kotlin.test`: `val FooTest by testSuite {
+test("what it does") { … } }`, in a module that applies `id("composeai.testballoon-conventions")`.
+
+- Loop around `test`, not inside one, so each case is a test with its own name.
+- State a test changes goes in a fixture, new for each test:
+  `testFixture { object { … } }.closeWith { … }.asContextForEach { … }`. A file-level value is shared
+  by the whole suite, and one that fails to initialise while tests are discovered stops the module.
+- Select one with a trailing wildcard: `--tests '*FooTest*'`.
+
 **Run the formatter before committing.** `./gradlew ktfmtFormat` (or
 `:<module>:ktfmtFormatMain :<module>:ktfmtFormatTest`). `check` runs `ktfmtCheck` and it is a
 hard gate.
@@ -107,7 +116,7 @@ coordinates and versions on its own cadence (see
 ### Keep the catalog minimal — it is a safety mechanism
 
 `gradle/libs.versions.toml` is pruned to exactly what the modules here reference:
-**9 versions, 3 libraries, 4 plugins**. It arrived from `compose-ai-tools` whole,
+**9 versions, 4 libraries, 5 plugins**. It arrived from `compose-ai-tools` whole,
 at 174 entries, and that mattered more than tidiness:
 
 - Renovate reads the **catalog**, not the build files, so every unused entry is a

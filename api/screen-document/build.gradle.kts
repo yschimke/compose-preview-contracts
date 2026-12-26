@@ -5,6 +5,7 @@ plugins {
   id("composeai.maven-publishing")
   alias(libs.plugins.kotlin.multiplatform)
   alias(libs.plugins.kotlin.serialization)
+  id("composeai.testballoon-conventions")
 }
 
 composeAiMavenPublishing {
@@ -36,7 +37,6 @@ kotlin {
     jvmTest {
       kotlin.srcDir("src/test/kotlin")
       dependencies {
-        implementation(libs.junit)
         implementation(kotlin("test"))
       }
     }

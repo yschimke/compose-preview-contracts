@@ -6,12 +6,12 @@ plugins {
   id("composeai.maven-publishing")
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.serialization)
+  id("composeai.testballoon-conventions")
 }
 
 dependencies {
   api(libs.kotlinx.serialization.json)
 
-  testImplementation(libs.junit)
   testImplementation(kotlin("test"))
 }
 

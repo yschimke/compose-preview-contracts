@@ -1,6 +1,6 @@
 package ee.schimke.composeai.deployment.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -55,11 +55,8 @@ internal object Goldens {
     """
 }
 
-class DeploymentProtocolTest {
-  private val json = Json { ignoreUnknownKeys = true }
-
-  @Test
-  fun `the preview server's current version body decodes`() {
+val DeploymentProtocolTest by testSuite {
+  test("the preview server's current version body decodes") {
     val version = json.decodeFromString(DeployableVersionV1.serializer(), Goldens.SERVER_VERSION)
     assertEquals(DeployableVersionV1.PREVIEW_SERVER_SCHEMA, version.schema)
     assertTrue(version.schema in DeployableVersionV1.SCHEMAS)
@@ -68,8 +65,7 @@ class DeploymentProtocolTest {
     assertEquals(emptyMap(), version.apis)
   }
 
-  @Test
-  fun `a component version body round trips`() {
+  test("a component version body round trips") {
     val version =
       DeployableVersionV1.Builder("3.48.0")
         .apply {
@@ -93,8 +89,7 @@ class DeploymentProtocolTest {
     assertEquals(version, version.newBuilder().build())
   }
 
-  @Test
-  fun `an encoder with encodeDefaults keeps the schema and omits the unset optional fields`() {
+  test("an encoder with encodeDefaults keeps the schema and omits the unset optional fields") {
     val encoded = Json {
       encodeDefaults = true
     }
@@ -106,8 +101,7 @@ class DeploymentProtocolTest {
     assertEquals(setOf("schema", "version"), keys)
   }
 
-  @Test
-  fun `the preview server's current whoami replies decode`() {
+  test("the preview server's current whoami replies decode") {
     val member = json.decodeFromString(SessionWhoamiV1.serializer(), Goldens.SERVER_WHOAMI)
     assertEquals("octocat", member.login)
     assertFalse(member.guest)
@@ -118,8 +112,7 @@ class DeploymentProtocolTest {
     )
   }
 
-  @Test
-  fun `a whoami without the future fields encodes to today's bytes`() {
+  test("a whoami without the future fields encodes to today's bytes") {
     val reply = SessionWhoamiV1.Builder("octocat").build()
     assertEquals(
       Goldens.SERVER_WHOAMI,
@@ -127,8 +120,7 @@ class DeploymentProtocolTest {
     )
   }
 
-  @Test
-  fun `whoami future fields round trip through the builder`() {
+  test("whoami future fields round trip through the builder") {
     val reply =
       SessionWhoamiV1.Builder("octocat")
         .apply {
@@ -145,8 +137,7 @@ class DeploymentProtocolTest {
     assertEquals(reply, reply.newBuilder().build())
   }
 
-  @Test
-  fun `a release manifest decodes, ignoring unknown fields, and round trips`() {
+  test("a release manifest decodes, ignoring unknown fields, and round trips") {
     val manifest = json.decodeFromString(ReleaseManifestV1.serializer(), Goldens.RELEASE_MANIFEST)
     assertEquals(ReleaseManifestV1.SCHEMA, manifest.schema)
     assertEquals(DeploymentComponentsV1.UI_BUILDER, manifest.component)
@@ -188,8 +179,7 @@ class DeploymentProtocolTest {
     )
   }
 
-  @Test
-  fun `a minimal release manifest carries only schema, component and version`() {
+  test("a minimal release manifest carries only schema, component and version") {
     val encoded = Json {
       encodeDefaults = true
     }
@@ -203,8 +193,7 @@ class DeploymentProtocolTest {
     )
   }
 
-  @Test
-  fun `the editor manifest's fields map onto provides`() {
+  test("the editor manifest's fields map onto provides") {
     // The documented mapping, pinned: `serverApi` is provides["ui-builder-editor"], `rootOffline`
     // is provides["ui-builder-root-offline"]. The editor manifest itself is untouched.
     val editor = Json.parseToJsonElement(Goldens.EDITOR_MANIFEST).jsonObject
@@ -220,19 +209,19 @@ class DeploymentProtocolTest {
     assertEquals(editor.getValue("version").toString().trim('"'), release.version)
   }
 
-  @Test
-  fun `endpoint paths match the preview server's routes`() {
+  test("endpoint paths match the preview server's routes") {
     assertEquals("/healthz", DeployableEndpointsV1.HEALTHZ_PATH)
     assertEquals("/readyz", DeployableEndpointsV1.READYZ_PATH)
     assertEquals("/version", DeployableEndpointsV1.VERSION_PATH)
     assertEquals("/auth/github/whoami", SessionWhoamiV1.PATH)
   }
 
-  @Test
-  fun `api names match the modules that type them`() {
+  test("api names match the modules that type them") {
     // `component-catalog-protocol`'s `CatalogReadRoutesV1.API_NAME` and `ui-builder-protocol`'s
     // `UiBuilderHttpRoutesV1.API_NAME` spell the same strings; neither module depends on this one.
     assertEquals("catalog-read", DeploymentApisV1.CATALOG_READ)
     assertEquals("ui-builder-editor", DeploymentApisV1.UI_BUILDER_EDITOR)
   }
 }
+
+private val json = Json { ignoreUnknownKeys = true }

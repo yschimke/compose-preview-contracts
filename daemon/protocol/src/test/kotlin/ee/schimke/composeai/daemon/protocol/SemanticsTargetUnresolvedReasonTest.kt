@@ -1,9 +1,9 @@
 package ee.schimke.composeai.daemon.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 /**
  * The Android backend ferries a [SemanticsTargetUnresolvedReason] from the Robolectric sandbox to
@@ -11,13 +11,8 @@ import org.junit.Test
  * `encodeDefaults = true`) → decode (host, `ignoreUnknownKeys = true`) round-trip has to be exact —
  * including the `@SerialName` enum spellings the wire + the TS client read.
  */
-class SemanticsTargetUnresolvedReasonTest {
-
-  private val encode = Json { encodeDefaults = true }
-  private val decode = Json { ignoreUnknownKeys = true }
-
-  @Test
-  fun roundTripsAmbiguousWithCandidates() {
+val SemanticsTargetUnresolvedReasonTest by testSuite {
+  test("round trips ambiguous with candidates") {
     val original =
       SemanticsTargetUnresolvedReason(
         code = SemanticsTargetUnresolvedCode.AMBIGUOUS,
@@ -42,18 +37,16 @@ class SemanticsTargetUnresolvedReasonTest {
     assertEquals(original, back)
   }
 
-  @Test
-  fun enumSerialNamesAreWireStable() {
+  test("enum serial names are wire stable") {
     val json =
       encode.encodeToString(
         SemanticsTargetUnresolvedReason.serializer(),
         SemanticsTargetUnresolvedReason(code = SemanticsTargetUnresolvedCode.NO_SEMANTICS_ROOT),
       )
-    assertTrue("expected camelCase serial name in $json", json.contains("\"noSemanticsRoot\""))
+    assertTrue(json.contains("\"noSemanticsRoot\""), "expected camelCase serial name in $json")
   }
 
-  @Test
-  fun decodesWithDefaultsWhenFieldsOmitted() {
+  test("decodes with defaults when fields omitted") {
     val back =
       decode.decodeFromString(
         SemanticsTargetUnresolvedReason.serializer(),
@@ -64,3 +57,7 @@ class SemanticsTargetUnresolvedReasonTest {
     assertTrue(back.candidates.isEmpty())
   }
 }
+
+private val encode = Json { encodeDefaults = true }
+
+private val decode = Json { ignoreUnknownKeys = true }

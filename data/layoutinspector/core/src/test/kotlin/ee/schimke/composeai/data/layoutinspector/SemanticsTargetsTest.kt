@@ -1,33 +1,11 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-class SemanticsTargetsTest {
-
-  private fun node(
-    bounds: String = "0,0,10,10",
-    role: String? = null,
-    testTag: String? = null,
-    text: String? = null,
-    label: String? = null,
-    placed: Boolean = true,
-    children: List<ComposeSemanticsNode> = emptyList(),
-  ) =
-    ComposeSemanticsNode(
-      nodeId = "0",
-      boundsInRoot = bounds,
-      role = role,
-      testTag = testTag,
-      text = text,
-      label = label,
-      placed = placed,
-      children = children,
-    )
-
-  @Test
-  fun resolvesTagToCentrePoint() {
+val SemanticsTargetsTest by testSuite {
+  test("resolves tag to centre point") {
     val root = node(children = listOf(node(bounds = "100,40,140,80", testTag = "submit")))
     val res = SemanticsTargets.resolve(root, SemanticsTarget.Tag("submit"))
     assertTrue(res is TargetResolution.Resolved)
@@ -36,15 +14,13 @@ class SemanticsTargetsTest {
     assertEquals("submit", resolved.node.testTag)
   }
 
-  @Test
-  fun resolvesByRef() {
+  test("resolves by ref") {
     val root = node(children = listOf(node(role = "Button")))
     val res = SemanticsTargets.resolve(root, SemanticsTarget.Ref("r/role:Button"))
     assertTrue(res is TargetResolution.Resolved)
   }
 
-  @Test
-  fun missingTargetIsNotFound() {
+  test("missing target is not found") {
     val root = node(children = listOf(node(testTag = "submit")))
     assertEquals(
       TargetResolution.NotFound,
@@ -52,8 +28,7 @@ class SemanticsTargetsTest {
     )
   }
 
-  @Test
-  fun aTrialMeasuresCopyDoesNotMakeATargetAmbiguous() {
+  test("a trial measures copy does not make a target ambiguous") {
     // Wear's `AlertDialogContent` subcomposes a trial copy of the whole dialog to choose between
     // its scrolling and fixed layouts, so every string in it appears twice — and the copy is never
     // placed, which is also why it reports the origin instead of a position of its own. Matching
@@ -74,12 +49,11 @@ class SemanticsTargetsTest {
 
     val res = SemanticsTargets.resolve(root, SemanticsTarget.Tag("submit"))
 
-    assertTrue("expected a single match, got $res", res is TargetResolution.Resolved)
+    assertTrue(res is TargetResolution.Resolved, "expected a single match, got $res")
     assertEquals(SemanticsPoint(120, 60), (res as TargetResolution.Resolved).point)
   }
 
-  @Test
-  fun anUnplacedNodeIsNotUnderThePointer() {
+  test("an unplaced node is not under the pointer") {
     // It reports the ORIGIN rather than nowhere, so a hit test finds it over the frame's top-left
     // corner — and it wins, being the smaller box.
     val root =
@@ -95,16 +69,14 @@ class SemanticsTargetsTest {
     assertEquals(SemanticsTarget.Tag("screen"), SemanticsTargets.nodeAt(root, 10, 10))
   }
 
-  @Test
-  fun duplicateTagsAreAmbiguous() {
+  test("duplicate tags are ambiguous") {
     val root = node(children = listOf(node(testTag = "row"), node(testTag = "row")))
     val res = SemanticsTargets.resolve(root, SemanticsTarget.Tag("row"))
     assertTrue(res is TargetResolution.Ambiguous)
     assertEquals(2, (res as TargetResolution.Ambiguous).candidates.size)
   }
 
-  @Test
-  fun roleAndTextNarrowsToOne() {
+  test("role and text narrows to one") {
     val root =
       node(
         children =
@@ -116,15 +88,13 @@ class SemanticsTargetsTest {
     assertEquals("Cancel", (res as TargetResolution.Resolved).node.text)
   }
 
-  @Test
-  fun textMatchesAccessibleLabel() {
+  test("text matches accessible label") {
     val root = node(children = listOf(node(role = "Button", label = "Add to cart")))
     val res = SemanticsTargets.resolve(root, SemanticsTarget.RoleText(text = "add to cart"))
     assertTrue(res is TargetResolution.Resolved)
   }
 
-  @Test
-  fun targetableNodesListsHandleBearingNodesWithRefs() {
+  test("targetable nodes lists handle bearing nodes with refs") {
     val root =
       node(
         children =
@@ -142,33 +112,28 @@ class SemanticsTargetsTest {
     assertEquals("submit", candidates.first().testTag)
   }
 
-  @Test
-  fun targetableNodesRespectsLimit() {
+  test("targetable nodes respects limit") {
     val root = node(children = (1..10).map { node(role = "Button", text = "B$it") })
     assertEquals(3, SemanticsTargets.targetableNodes(root, limit = 3).size)
   }
 
   // --- nodeAt: pixel → strongest stable handle (issue #2047, record-live bridge) ---
-
-  @Test
-  fun nodeAtPrefersTestTag() {
+  test("node at prefers test tag") {
     val root = node(children = listOf(node(bounds = "100,40,140,80", testTag = "submit")))
     assertEquals(SemanticsTarget.Tag("submit"), SemanticsTargets.nodeAt(root, 120, 60))
   }
 
-  @Test
-  fun nodeAtFallsBackToTextThenRef() {
+  test("node at falls back to text then ref") {
     val textRoot = node(children = listOf(node(bounds = "0,0,50,20", text = "Save")))
     assertEquals(SemanticsTarget.RoleText(text = "Save"), SemanticsTargets.nodeAt(textRoot, 25, 10))
 
     // A node with no testTag/text/label but a real position still gets a replayable ref handle.
     val refRoot = node(children = listOf(node(bounds = "0,0,50,20", role = "Button")))
     val hit = SemanticsTargets.nodeAt(refRoot, 25, 10)
-    assertTrue("expected a ref handle, got $hit", hit is SemanticsTarget.Ref)
+    assertTrue(hit is SemanticsTarget.Ref, "expected a ref handle, got $hit")
   }
 
-  @Test
-  fun nodeAtPicksDeepestSmallestNodeUnderPoint() {
+  test("node at picks deepest smallest node under point") {
     // A small tagged child sits inside a larger tagged container; a click inside the child should
     // resolve to the child (smallest area), matching what a real pointer lands on.
     val root =
@@ -189,10 +154,29 @@ class SemanticsTargetsTest {
     assertEquals(SemanticsTarget.Tag("card"), SemanticsTargets.nodeAt(root, 150, 50))
   }
 
-  @Test
-  fun nodeAtReturnsNullWhenNoTargetableNodeContainsThePoint() {
+  test("node at returns null when no targetable node contains the point") {
     val root = node(bounds = "0,0,200,200", children = listOf(node(bounds = "0,0,40,40")))
     // (180,180) is inside the bare root but no targetable node covers it.
     assertEquals(null, SemanticsTargets.nodeAt(root, 180, 180))
   }
 }
+
+private fun node(
+  bounds: String = "0,0,10,10",
+  role: String? = null,
+  testTag: String? = null,
+  text: String? = null,
+  label: String? = null,
+  placed: Boolean = true,
+  children: List<ComposeSemanticsNode> = emptyList(),
+) =
+  ComposeSemanticsNode(
+    nodeId = "0",
+    boundsInRoot = bounds,
+    role = role,
+    testTag = testTag,
+    text = text,
+    label = label,
+    placed = placed,
+    children = children,
+  )

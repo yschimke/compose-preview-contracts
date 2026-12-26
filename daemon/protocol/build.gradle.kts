@@ -22,6 +22,7 @@ plugins {
   id("composeai.maven-publishing")
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.serialization)
+  id("composeai.testballoon-conventions")
 }
 
 dependencies {
@@ -35,7 +36,6 @@ dependencies {
   // The shapes are `@Serializable` and consumers construct their own `Json {}` to encode them.
   api(libs.kotlinx.serialization.json)
 
-  testImplementation(libs.junit)
   testImplementation(kotlin("test"))
 }
 

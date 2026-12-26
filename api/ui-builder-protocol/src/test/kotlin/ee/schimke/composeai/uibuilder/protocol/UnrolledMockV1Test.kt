@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -23,16 +23,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * builder-backed, and `newBuilder()` has to carry every property or the round trip below fails. See
  * `WasmCapabilityV1.Builder` for why the constructor and `copy` are not public ABI.
  */
-class UnrolledMockV1Test {
-
-  private val json = Json {
-    encodeDefaults = false
-    explicitNulls = false
-    ignoreUnknownKeys = false
-  }
-
-  @Test
-  fun `a declared mock round-trips with its layout and dimensions`() {
+val UnrolledMockV1Test by testSuite {
+  test("a declared mock round-trips with its layout and dimensions") {
     val capability =
       WasmCapabilityV1.Builder(
           platformSupported = JsonPrimitive(true),
@@ -54,8 +46,7 @@ class UnrolledMockV1Test {
     assertEquals(capability, json.decodeFromString(WasmCapabilityV1.serializer(), text))
   }
 
-  @Test
-  fun `a component with no mock carries no field, and an older payload parses as none`() {
+  test("a component with no mock carries no field, and an older payload parses as none") {
     val capability =
       WasmCapabilityV1.Builder(
           platformSupported = JsonPrimitive(true),
@@ -71,8 +62,7 @@ class UnrolledMockV1Test {
     assertNull(json.decodeFromString(WasmCapabilityV1.serializer(), older).unrolled)
   }
 
-  @Test
-  fun `a layout this build does not know is carried, not refused`() {
+  test("a layout this build does not know is carried, not refused") {
     val text =
       """{"platformSupported":true,"adapterStatus":"supported",""" +
         """"unrolled":{"layout":"carousel-of-cards"}}"""
@@ -83,8 +73,7 @@ class UnrolledMockV1Test {
     )
   }
 
-  @Test
-  fun `newBuilder round-trips every property, including the mock`() {
+  test("newBuilder round-trips every property, including the mock") {
     // The guarantee that makes `newBuilder()` a safe replacement for `copy`: a property added to
     // the class and forgotten there fails here rather than in a consumer, silently dropped on the
     // way across the wire.
@@ -101,4 +90,10 @@ class UnrolledMockV1Test {
 
     assertEquals(capability, capability.newBuilder().build())
   }
+}
+
+private val json = Json {
+  encodeDefaults = false
+  explicitNulls = false
+  ignoreUnknownKeys = false
 }

@@ -1,39 +1,23 @@
 package ee.schimke.composeai.uibuilder.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.production.*
 import java.io.File
 import kotlin.test.*
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
-import org.junit.Test
 
-class ProductionProtocolTest {
-  private val json = Json {
-    classDiscriminator = "type"
-    encodeDefaults = true
-  }
-
-  private fun fixtures(): File {
-    var dir: File? = File(System.getProperty("user.dir"))
-    while (dir != null) {
-      val candidate = File(dir, "docs/ui-builder/protocol-fixtures/production-v1")
-      if (candidate.isDirectory) return candidate
-      dir = dir.parentFile
-    }
-    error("production fixtures missing")
-  }
-
-  @Test
-  fun productionFilesRetainTheirDeclaredApi() {
-    for (name in
-      listOf(
-        "Library.uid",
-        "Queue.uid",
-        "EpisodeCard.uid",
-        "LibraryModels.uid",
-        "DynamicLibrary.uid",
-        "DynamicModels.uid",
-      )) {
+val ProductionProtocolTest by testSuite {
+  for (name in
+    listOf(
+      "Library.uid",
+      "Queue.uid",
+      "EpisodeCard.uid",
+      "LibraryModels.uid",
+      "DynamicLibrary.uid",
+      "DynamicModels.uid",
+    )) {
+    test("production files retain their declared api: $name") {
       val file =
         json.decodeFromString(ProductionUidFileV1.serializer(), File(fixtures(), name).readText())
       assertEquals(PRODUCTION_UID_SCHEMA_V1, file.schema)
@@ -66,8 +50,7 @@ class ProductionProtocolTest {
     }
   }
 
-  @Test
-  fun futureContractFieldsAndTypesAreNotIgnored() {
+  test("future contract fields and types are not ignored") {
     val source = File(fixtures(), "EpisodeCard.uid").readText()
     val tree = json.parseToJsonElement(source).jsonObject
     assertFailsWith<SerializationException> {
@@ -84,8 +67,7 @@ class ProductionProtocolTest {
     }
   }
 
-  @Test
-  fun productionFixturesMatchThePublishedSchema() {
+  test("production fixtures match the published schema") {
     val schema =
       File(
         fixtures().parentFile.parentFile.parentFile.parentFile,
@@ -96,4 +78,19 @@ class ProductionProtocolTest {
       assertEquals(emptyList(), validator.validate(json.parseToJsonElement(it.readText())), it.name)
     }
   }
+}
+
+private val json = Json {
+  classDiscriminator = "type"
+  encodeDefaults = true
+}
+
+private fun fixtures(): File {
+  var dir: File? = File(System.getProperty("user.dir"))
+  while (dir != null) {
+    val candidate = File(dir, "docs/ui-builder/protocol-fixtures/production-v1")
+    if (candidate.isDirectory) return candidate
+    dir = dir.parentFile
+  }
+  error("production fixtures missing")
 }

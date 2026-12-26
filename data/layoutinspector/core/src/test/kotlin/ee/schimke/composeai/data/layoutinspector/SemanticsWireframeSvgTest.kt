@@ -1,39 +1,12 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-class SemanticsWireframeSvgTest {
-
-  private fun node(
-    id: String,
-    bounds: String,
-    label: String? = null,
-    text: String? = null,
-    role: String? = null,
-    testTag: String? = null,
-    clickable: Boolean = false,
-    mergeMode: String? = null,
-    placed: Boolean = true,
-    children: List<ComposeSemanticsNode> = emptyList(),
-  ) =
-    ComposeSemanticsNode(
-      nodeId = id,
-      boundsInRoot = bounds,
-      label = label,
-      text = text,
-      role = role,
-      testTag = testTag,
-      clickable = clickable,
-      mergeMode = mergeMode,
-      placed = placed,
-      children = children,
-    )
-
-  @Test
-  fun emitsOneRectPerParseableNodePlusGround() {
+val SemanticsWireframeSvgTest by testSuite {
+  test("emits one rect per parseable node plus ground") {
     val payload =
       ComposeSemanticsPayload(
         root =
@@ -50,8 +23,7 @@ class SemanticsWireframeSvgTest {
     assertTrue(svg.trimEnd().endsWith("</svg>"))
   }
 
-  @Test
-  fun viewBoxIsUnionOfBoundsPlusPadding() {
+  test("view box is union of bounds plus padding") {
     // Root reports a degenerate (0,0,0,0); the extent must still come from the children's union.
     val payload =
       ComposeSemanticsPayload(
@@ -65,13 +37,12 @@ class SemanticsWireframeSvgTest {
     val svg = SemanticsWireframeSvg.render(payload, SemanticsWireframeSvg.Options(padding = 16))
     // union x:[0..260] (root box counts: 0..0, child b right=260) y:[0..320]
     // width = (260-0)+32 = 292 ; height = (320-0)+32 = 352
-    assertTrue(svg.lineSequence().first(), svg.contains("""viewBox="0 0 292 352""""))
+    assertTrue(svg.contains("""viewBox="0 0 292 352""""), svg.lineSequence().first())
     assertTrue(svg.contains("""width="292""""))
     assertTrue(svg.contains("""height="352""""))
   }
 
-  @Test
-  fun clickableNodeGetsAccentFillAndThickerStroke() {
+  test("clickable node gets accent fill and thicker stroke") {
     val payload =
       ComposeSemanticsPayload(root = node("btn", "0,0,200,60", label = "Save", clickable = true))
     val svg = SemanticsWireframeSvg.render(payload)
@@ -80,15 +51,13 @@ class SemanticsWireframeSvgTest {
     assertTrue(svg.contains("""stroke-width="2""""))
   }
 
-  @Test
-  fun clearAndSetNodeIsDashed() {
+  test("clear and set node is dashed") {
     val payload = ComposeSemanticsPayload(root = node("x", "0,0,200,60", mergeMode = "clearAndSet"))
     val svg = SemanticsWireframeSvg.render(payload)
     assertTrue(svg.contains("stroke-dasharray"))
   }
 
-  @Test
-  fun unplacedSubtreeIsNotDrawn() {
+  test("unplaced subtree is not drawn") {
     // A `SubcomposeLayout` trial measure leaves a whole second copy of the content in the tree,
     // measured and never placed — so it reports the ORIGIN and would stack over the real frame.
     val payload =
@@ -115,16 +84,14 @@ class SemanticsWireframeSvgTest {
     assertEquals(1, Regex("Title").findAll(svg).count())
   }
 
-  @Test
-  fun mergeDescendantsIsNotDashed() {
+  test("merge descendants is not dashed") {
     val payload =
       ComposeSemanticsPayload(root = node("x", "0,0,200,60", mergeMode = "mergeDescendants"))
     val svg = SemanticsWireframeSvg.render(payload)
     assertFalse(svg.contains("stroke-dasharray"))
   }
 
-  @Test
-  fun labelFallsBackThroughRoleTestTagText() {
+  test("label falls back through role test tag text") {
     val payload =
       ComposeSemanticsPayload(
         root =
@@ -134,35 +101,31 @@ class SemanticsWireframeSvgTest {
     assertTrue(svg.contains(">Button</text>"))
   }
 
-  @Test
-  fun labelIsXmlEscaped() {
+  test("label is xml escaped") {
     val payload = ComposeSemanticsPayload(root = node("x", "0,0,4000,80", text = "a < b & \"c\""))
     val svg = SemanticsWireframeSvg.render(payload)
     assertTrue(svg.contains("a &lt; b &amp; &quot;c&quot;"))
     assertFalse(svg.contains("a < b & \"c\""))
   }
 
-  @Test
-  fun labelTruncatedToBoxWidth() {
+  test("label truncated to box width") {
     // Narrow box: only a few glyphs fit, so a long label must end with the ellipsis.
     val payload =
       ComposeSemanticsPayload(root = node("x", "0,0,40,40", text = "A very long label indeed"))
     val svg = SemanticsWireframeSvg.render(payload)
     val textContent = Regex("<text[^>]*>([^<]*)</text>").find(svg)?.groupValues?.get(1)
-    assertTrue("got: $textContent", textContent != null && textContent.endsWith("…"))
+    assertTrue(textContent != null && textContent.endsWith("…"), "got: $textContent")
     assertFalse(svg.contains("A very long label indeed"))
   }
 
-  @Test
-  fun labelsCanBeDisabled() {
+  test("labels can be disabled") {
     val payload = ComposeSemanticsPayload(root = node("x", "0,0,200,60", label = "Hello"))
     val svg =
       SemanticsWireframeSvg.render(payload, SemanticsWireframeSvg.Options(showLabels = false))
     assertFalse(svg.contains("<text"))
   }
 
-  @Test
-  fun unparseableBoundsAreSkippedButSubtreeKept() {
+  test("unparseable bounds are skipped but subtree kept") {
     val payload =
       ComposeSemanticsPayload(
         root = node("root", "garbage", children = listOf(node("a", "0,0,100,100"))),
@@ -172,8 +135,7 @@ class SemanticsWireframeSvgTest {
     assertEquals(2, Regex("<rect ").findAll(svg).count())
   }
 
-  @Test
-  fun emptyTreeProducesMinimalValidSvg() {
+  test("empty tree produces minimal valid svg") {
     val payload = ComposeSemanticsPayload(root = node("root", "nope"))
     val svg = SemanticsWireframeSvg.render(payload)
     assertTrue(svg.startsWith("<svg"))
@@ -182,8 +144,7 @@ class SemanticsWireframeSvgTest {
     assertEquals(1, Regex("<rect ").findAll(svg).count())
   }
 
-  @Test
-  fun outputIsDeterministic() {
+  test("output is deterministic") {
     val payload =
       ComposeSemanticsPayload(
         root =
@@ -196,3 +157,28 @@ class SemanticsWireframeSvgTest {
     assertEquals(SemanticsWireframeSvg.render(payload), SemanticsWireframeSvg.render(payload))
   }
 }
+
+private fun node(
+  id: String,
+  bounds: String,
+  label: String? = null,
+  text: String? = null,
+  role: String? = null,
+  testTag: String? = null,
+  clickable: Boolean = false,
+  mergeMode: String? = null,
+  placed: Boolean = true,
+  children: List<ComposeSemanticsNode> = emptyList(),
+) =
+  ComposeSemanticsNode(
+    nodeId = id,
+    boundsInRoot = bounds,
+    label = label,
+    text = text,
+    role = role,
+    testTag = testTag,
+    clickable = clickable,
+    mergeMode = mergeMode,
+    placed = placed,
+    children = children,
+  )

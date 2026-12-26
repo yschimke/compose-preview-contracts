@@ -1,8 +1,8 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * A lazy list reports every *composed* item, including the ones scrolled past the viewport — so the
@@ -19,81 +19,29 @@ import org.junit.Test
  * to it. With no frame size (the vector-only path) nothing is known to clamp against and the drawn
  * extent still decides — the behaviour `FigmaSvgChildClipTest` pins for an unclipped overflow.
  */
-class FigmaSvgOffscreenItemTest {
-
-  private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
-
-  /**
-   * A 400×800 screen whose lazy row composed one on-screen card and one that sits entirely past the
-   * right edge, plus a row below the fold — the shape of the App shell capture.
-   */
-  private fun screenWithOffscreenItems() =
-    LayoutInspectorNode(
-      nodeId = "screen",
-      component = "Box",
-      bounds = bounds(0, 0, 400, 800),
-      size = LayoutInspectorSize(400, 800),
-      tokens = ComposeSemanticsTokens(backgroundColor = "#FFFFFFFF"),
-      children =
-        listOf(
-          LayoutInspectorNode(
-            nodeId = "card-visible",
-            component = "Box",
-            bounds = bounds(24, 168, 194, 416),
-            size = LayoutInspectorSize(170, 248),
-            tokens = ComposeSemanticsTokens(backgroundColor = "#FFFFFFFF"),
-          ),
-          LayoutInspectorNode(
-            nodeId = "card-offscreen-right",
-            component = "Box",
-            bounds = bounds(397, 168, 565, 416),
-            size = LayoutInspectorSize(168, 248),
-            tokens = ComposeSemanticsTokens(backgroundColor = "#FFFFFFFF"),
-          ),
-          LayoutInspectorNode(
-            nodeId = "card-below-fold",
-            component = "Box",
-            bounds = bounds(24, 722, 194, 970),
-            size = LayoutInspectorSize(170, 248),
-            tokens = ComposeSemanticsTokens(backgroundColor = "#FFFFFFFF"),
-          ),
-        ),
-    )
-
-  private fun model(frameWidthPx: Int?, frameHeightPx: Int?) =
-    FigmaSvgModel.from(
-      layout = LayoutInspectorPayload(screenWithOffscreenItems()),
-      density = 1f,
-      frameWidthPx = frameWidthPx,
-      frameHeightPx = frameHeightPx,
-    )
-
-  @Test
-  fun theCanvasIsTheRenderedFrameNotTheOffscreenBbox() {
+val FigmaSvgOffscreenItemTest by testSuite {
+  test("the canvas is the rendered frame not the offscreen bbox") {
     val m = model(400, 800)
-    assertEquals("canvas width must be the 400px render", 400 + m.padding * 2, m.width)
-    assertEquals("canvas height must be the 800px render", 800 + m.padding * 2, m.height)
+    assertEquals(400 + m.padding * 2, m.width, "canvas width must be the 400px render")
+    assertEquals(800 + m.padding * 2, m.height, "canvas height must be the 800px render")
   }
 
-  @Test
-  fun withoutAFrameSizeTheDrawnExtentStillDecides() {
+  test("without a frame size the drawn extent still decides") {
     // The vector-only path knows nothing about what was rendered, so it must not start guessing —
     // this is the same rule that keeps an unclipped overflowing child on the canvas.
     val m = model(null, null)
-    assertTrue("no frame size → the overflow still grows the canvas (${m.width})", m.width > 400)
+    assertTrue(m.width > 400, "no frame size → the overflow still grows the canvas (${m.width})")
   }
 
-  @Test
-  fun anOnScreenSliverOfAPartlyOffscreenItemSurvives() {
+  test("an on screen sliver of a partly offscreen item survives") {
     // Clamping is on the canvas, not on the layers: a card straddling the right edge keeps its
     // visible sliver, exactly as the render paints it.
     val m = model(400, 800)
     val svg = FigmaLayeredSvg.render(m)
-    assertTrue("the straddling card must still be emitted:\n$svg", svg.contains("""x="397""""))
+    assertTrue(svg.contains("""x="397""""), "the straddling card must still be emitted:\n$svg")
   }
 
-  @Test
-  fun aTreeDrawnEntirelyOffFrameKeepsItsLayersAndTheirCrops() {
+  test("a tree drawn entirely off frame keeps its layers and their crops") {
     // Pathological capture: everything composed sits past the frame, so the clamp has nothing to
     // intersect and falls back to the drawn extent — those layers stay on the canvas. The raster
     // targets must stay with them, or the `<image>` they emit would reference a PNG nobody writes.
@@ -125,14 +73,13 @@ class FigmaSvgOffscreenItemTest {
     val referenced = Regex("""href="([^"]+)"""").findAll(svg).map { it.groupValues[1] }.toList()
     for (href in referenced) {
       assertTrue(
-        "every <image href> must have a raster target to write it: $href in ${m.rasterTargets}",
         m.rasterTargets.any { it.href == href },
+        "every <image href> must have a raster target to write it: $href in ${m.rasterTargets}",
       )
     }
   }
 
-  @Test
-  fun offscreenRasterLayersAreRemovedWithTheirDroppedTargets() {
+  test("offscreen raster layers are removed with their dropped targets") {
     val screen =
       LayoutInspectorNode(
         nodeId = "screen",
@@ -170,8 +117,55 @@ class FigmaSvgOffscreenItemTest {
     assertEquals(listOf("figma-raster/visible_photo.png"), referenced)
     assertEquals(referenced, model.rasterTargets.map { it.href })
     assertTrue(
-      "the offscreen crop must not remain as a dangling href:\n$svg",
       "figma-raster/below_fold_photo.png" !in svg,
+      "the offscreen crop must not remain as a dangling href:\n$svg",
     )
   }
 }
+
+private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
+
+/**
+ * A 400×800 screen whose lazy row composed one on-screen card and one that sits entirely past the
+ * right edge, plus a row below the fold — the shape of the App shell capture.
+ */
+private fun screenWithOffscreenItems() =
+  LayoutInspectorNode(
+    nodeId = "screen",
+    component = "Box",
+    bounds = bounds(0, 0, 400, 800),
+    size = LayoutInspectorSize(400, 800),
+    tokens = ComposeSemanticsTokens(backgroundColor = "#FFFFFFFF"),
+    children =
+      listOf(
+        LayoutInspectorNode(
+          nodeId = "card-visible",
+          component = "Box",
+          bounds = bounds(24, 168, 194, 416),
+          size = LayoutInspectorSize(170, 248),
+          tokens = ComposeSemanticsTokens(backgroundColor = "#FFFFFFFF"),
+        ),
+        LayoutInspectorNode(
+          nodeId = "card-offscreen-right",
+          component = "Box",
+          bounds = bounds(397, 168, 565, 416),
+          size = LayoutInspectorSize(168, 248),
+          tokens = ComposeSemanticsTokens(backgroundColor = "#FFFFFFFF"),
+        ),
+        LayoutInspectorNode(
+          nodeId = "card-below-fold",
+          component = "Box",
+          bounds = bounds(24, 722, 194, 970),
+          size = LayoutInspectorSize(170, 248),
+          tokens = ComposeSemanticsTokens(backgroundColor = "#FFFFFFFF"),
+        ),
+      ),
+  )
+
+private fun model(frameWidthPx: Int?, frameHeightPx: Int?) =
+  FigmaSvgModel.from(
+    layout = LayoutInspectorPayload(screenWithOffscreenItems()),
+    density = 1f,
+    frameWidthPx = frameWidthPx,
+    frameHeightPx = frameHeightPx,
+  )

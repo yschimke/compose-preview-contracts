@@ -30,7 +30,6 @@ dependencies {
   // no longer rides a preview's classpath just for the override value type. The daemon protocol
   // depends up into this module for the shared type instead.
   api(libs.kotlinx.serialization.json)
-  testImplementation(libs.junit)
 }
 
 composeAiMavenPublishing {

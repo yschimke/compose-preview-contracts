@@ -1,6 +1,6 @@
 package ee.schimke.composeai.discovery
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.KSerializer
@@ -21,74 +21,8 @@ import kotlinx.serialization.json.jsonArray
  * (compose-ai-tools#5730) and `statusSemantics.newDesign` (compose-ai-tools#5735) existed; those
  * keys are added to it as `null`, which is what a current writer, encoding defaults, prints.
  */
-class CatalogWireTest {
-  /** How compose-ai-tools writes the generated files: every default spelled out. */
-  private val generated = Json { encodeDefaults = true }
-
-  /**
-   * How a catalog's authored policy reads: defaults left out, and unknown keys ignored, because an
-   * authored file annotates itself with `${'$'}comment_<field>` keys at every level.
-   */
-  private val authored = Json {
-    encodeDefaults = false
-    ignoreUnknownKeys = true
-  }
-
-  private fun resource(name: String): String =
-    requireNotNull(javaClass.getResource("/$name")) { "missing fixture $name" }.readText()
-
-  private fun <T> assertRoundTrips(
-    json: Json,
-    serializer: KSerializer<T>,
-    text: String,
-    normalize: (JsonElement) -> JsonElement = { it },
-  ): T {
-    val original = Json.parseToJsonElement(text)
-    val value = json.decodeFromJsonElement(serializer, original)
-    val expected = normalize(original)
-    val actual = normalize(json.encodeToJsonElement(serializer, value))
-    assertEquals(null, firstDifference(expected, actual, "$"), "round trip changed the JSON")
-    return value
-  }
-
-  /** Where two JSON trees first disagree, so a failure names a path rather than two dumps. */
-  private fun firstDifference(expected: JsonElement, actual: JsonElement, path: String): String? =
-    when {
-      expected is JsonObject && actual is JsonObject ->
-        (expected.keys + actual.keys).firstNotNullOfOrNull { key ->
-          val e = expected[key]
-          val a = actual[key]
-          when {
-            e == null -> "$path.$key: unexpected ${a}"
-            a == null -> "$path.$key: missing (expected ${e})"
-            else -> firstDifference(e, a, "$path.$key")
-          }
-        }
-      expected is JsonArray && actual is JsonArray ->
-        if (expected.size != actual.size) "$path: ${expected.size} items, got ${actual.size}"
-        else
-          expected.indices.firstNotNullOfOrNull {
-            firstDifference(expected[it], actual[it], "$path[$it]")
-          }
-      expected != actual -> "$path: expected $expected, got $actual"
-      else -> null
-    }
-
-  /** Drops an authored file's `${'$'}comment…` annotations, which no type carries. */
-  private fun withoutComments(element: JsonElement): JsonElement =
-    when (element) {
-      is JsonObject ->
-        JsonObject(
-          element
-            .filterKeys { !it.startsWith("${'$'}comment") }
-            .mapValues { withoutComments(it.value) },
-        )
-      is JsonArray -> JsonArray(element.map(::withoutComments))
-      else -> element
-    }
-
-  @Test
-  fun componentRecordRoundTrips() {
+val CatalogWireTest by testSuite {
+  test("component record round trips") {
     val file =
       assertRoundTrips(
         generated,
@@ -99,8 +33,7 @@ class CatalogWireTest {
     assertTrue(file.components.isNotEmpty())
   }
 
-  @Test
-  fun builderCatalogRoundTrips() {
+  test("builder catalog round trips") {
     val file =
       assertRoundTrips(
         generated,
@@ -111,8 +44,7 @@ class CatalogWireTest {
     assertEquals(UI_BUILDER_RECORD_FILE, file.record.file)
   }
 
-  @Test
-  fun policyRoundTrips() {
+  test("policy round trips") {
     val policy =
       assertRoundTrips(
         authored,
@@ -123,8 +55,7 @@ class CatalogWireTest {
     assertEquals(UI_BUILDER_POLICY_SCHEMA, policy.schema)
   }
 
-  @Test
-  fun designTokensTravelVerbatimOnThePolicyAndTheSemantics() {
+  test("design tokens travel verbatim on the policy and the semantics") {
     val tokens =
       """{"tokens":[{"id":"color.primary","label":"Primary","kind":"color","default":null,""" +
         """"theme":[{"component":"wear-m3/screen-scaffold","property":"themePrimaryColor"}]}]}"""
@@ -151,8 +82,7 @@ class CatalogWireTest {
     assertEquals(policy.designTokens, semantics.newBuilder().build().designTokens)
   }
 
-  @Test
-  fun remoteJsonRecipesTravelVerbatimOnThePolicyAndTheSemantics() {
+  test("remote json recipes travel verbatim on the policy and the semantics") {
     val recipes =
       """{"schema":"compose-ui-builder-remote-json-recipes/v1",""" +
         """"colors":{"primary":{"name":"WearM3.primary","value":"#FFE9DDFF"}},""" +
@@ -180,8 +110,7 @@ class CatalogWireTest {
     assertEquals(policy.remoteJson, semantics.newBuilder().build().remoteJson)
   }
 
-  @Test
-  fun templateEntryIsAPathOrAnObject() {
+  test("template entry is a path or an object") {
     val text =
       """
       {
@@ -238,8 +167,7 @@ class CatalogWireTest {
     )
   }
 
-  @Test
-  fun newDesignDescriptionAndPrimaryRoundTripAndAreLeftOutWhenAbsent() {
+  test("new design description and primary round trip and are left out when absent") {
     val policyNewDesign =
       """{"label":"Wear OS","order":2,"description":"Round screens","primary":true}"""
     val policy = authored.decodeFromString(UiBuilderNewDesign.serializer(), policyNewDesign)
@@ -282,8 +210,7 @@ class CatalogWireTest {
     )
   }
 
-  @Test
-  fun newDesignDeviceRoundTripsAndIsLeftOutWhenAbsent() {
+  test("new design device round trips and is left out when absent") {
     val policyNewDesign = """{"label":"Launcher widget","device":"widget"}"""
     val policy = authored.decodeFromString(UiBuilderNewDesign.serializer(), policyNewDesign)
     assertEquals("widget", policy.device)
@@ -315,8 +242,7 @@ class CatalogWireTest {
     )
   }
 
-  @Test
-  fun templateLocalsAndScopesAreAdditiveAndRoundTrip() {
+  test("template locals and scopes are additive and round trip") {
     val legacy = """{"strategy":"templates","templates":{"list-item":"item${'$'}{key} {}"}}"""
     val bare = authored.decodeFromString(UiBuilderCode.serializer(), legacy)
     assertEquals(emptyMap(), bare.locals)
@@ -343,8 +269,7 @@ class CatalogWireTest {
     assertEquals(wear, wear.newBuilder().build())
   }
 
-  @Test
-  fun newBuilderReproducesTheValue() {
+  test("new builder reproduces the value") {
     val file =
       generated.decodeFromString(
         ComponentRecordFile.serializer(),
@@ -369,8 +294,7 @@ class CatalogWireTest {
     catalog.statusSemantics.components.values.forEach { assertEquals(it, it.newBuilder().build()) }
   }
 
-  @Test
-  fun aBuilderChangesOneField() {
+  test("a builder changes one field") {
     val entry = UiBuilderTemplateEntry.Builder("ui-builder/designs/a.json").build()
     val labelled = entry.newBuilder().apply { label = "A" }.build()
     assertEquals("ui-builder/designs/a.json", labelled.path)
@@ -381,8 +305,7 @@ class CatalogWireTest {
     assertEquals(JsonPrimitive("ui-builder/designs/a.json"), encoded)
   }
 
-  @Test
-  fun aRecordCarriesEveryOverloadAndRoundTrips() {
+  test("a record carries every overload and round trips") {
     val text = TargetParameter.Builder("text", "String").build()
     val slot = TargetParameter.Builder("content", "@Composable () -> Unit").build()
     val record =
@@ -421,8 +344,7 @@ class CatalogWireTest {
     assertTrue(legacy.overloads.isEmpty())
   }
 
-  @Test
-  fun anObjectMemberSymbolRoundTripsAndALegacySymbolIsNotOne() {
+  test("an object member symbol round trips and a legacy symbol is not one") {
     val member =
       ComponentSymbol.Builder(
           "androidx.compose.material3.SearchBarDefaults",
@@ -445,8 +367,7 @@ class CatalogWireTest {
     assertEquals(false, legacy.ownerIsObject)
   }
 
-  @Test
-  fun anExportProjectionIsCarriedVerbatimAndLeftOutWhenAbsent() {
+  test("an export projection is carried verbatim and left out when absent") {
     val projection =
       Json.parseToJsonElement(
         """{"variantProperty":"variant","targets":[{"record":"app/a.ButtonKt.Button","parameters":{}}]}""",
@@ -470,3 +391,68 @@ class CatalogWireTest {
     assertEquals(null, (bare as JsonObject)["exportProjection"])
   }
 }
+
+/** How compose-ai-tools writes the generated files: every default spelled out. */
+private val generated = Json { encodeDefaults = true }
+
+/**
+ * How a catalog's authored policy reads: defaults left out, and unknown keys ignored, because an
+ * authored file annotates itself with `${'$'}comment_<field>` keys at every level.
+ */
+private val authored = Json {
+  encodeDefaults = false
+  ignoreUnknownKeys = true
+}
+
+private fun resource(name: String): String =
+  requireNotNull(object {}.javaClass.getResource("/$name")) { "missing fixture $name" }.readText()
+
+private fun <T> assertRoundTrips(
+  json: Json,
+  serializer: KSerializer<T>,
+  text: String,
+  normalize: (JsonElement) -> JsonElement = { it },
+): T {
+  val original = Json.parseToJsonElement(text)
+  val value = json.decodeFromJsonElement(serializer, original)
+  val expected = normalize(original)
+  val actual = normalize(json.encodeToJsonElement(serializer, value))
+  assertEquals(null, firstDifference(expected, actual, "$"), "round trip changed the JSON")
+  return value
+}
+
+/** Where two JSON trees first disagree, so a failure names a path rather than two dumps. */
+private fun firstDifference(expected: JsonElement, actual: JsonElement, path: String): String? =
+  when {
+    expected is JsonObject && actual is JsonObject ->
+      (expected.keys + actual.keys).firstNotNullOfOrNull { key ->
+        val e = expected[key]
+        val a = actual[key]
+        when {
+          e == null -> "$path.$key: unexpected ${a}"
+          a == null -> "$path.$key: missing (expected ${e})"
+          else -> firstDifference(e, a, "$path.$key")
+        }
+      }
+    expected is JsonArray && actual is JsonArray ->
+      if (expected.size != actual.size) "$path: ${expected.size} items, got ${actual.size}"
+      else
+        expected.indices.firstNotNullOfOrNull {
+          firstDifference(expected[it], actual[it], "$path[$it]")
+        }
+    expected != actual -> "$path: expected $expected, got $actual"
+    else -> null
+  }
+
+/** Drops an authored file's `${'$'}comment…` annotations, which no type carries. */
+private fun withoutComments(element: JsonElement): JsonElement =
+  when (element) {
+    is JsonObject ->
+      JsonObject(
+        element
+          .filterKeys { !it.startsWith("${'$'}comment") }
+          .mapValues { withoutComments(it.value) },
+      )
+    is JsonArray -> JsonArray(element.map(::withoutComments))
+    else -> element
+  }

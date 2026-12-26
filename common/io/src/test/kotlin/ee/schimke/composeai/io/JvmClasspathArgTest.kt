@@ -1,16 +1,14 @@
 package ee.schimke.composeai.io
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class JvmClasspathArgTest {
-
-  @Test
-  fun `emits an @argfile token backed by a -classpath file`() {
+val JvmClasspathArgTest by testSuite {
+  test("emits an @argfile token backed by a -classpath file") {
     val cp = listOf("/a/b.jar", "/c/d.jar")
     val token = classpathArgFile(cp)
 
@@ -24,8 +22,7 @@ class JvmClasspathArgTest {
     assertEquals("-classpath \"${cp.joinToString(File.pathSeparator)}\"\n", file.readText())
   }
 
-  @Test
-  fun `command length stays bounded no matter how large the classpath is`() {
+  test("command length stays bounded no matter how large the classpath is") {
     // The whole point: a full app's render classpath (hundreds of long jar paths) must NOT land on
     // the command line, where it overflows ARG_MAX (execve E2BIG). The @argfile token is a short,
     // fixed-shape reference regardless of classpath size.
@@ -43,8 +40,7 @@ class JvmClasspathArgTest {
     assertTrue(body.contains("artifact-5000.jar"), "argfile should carry every entry")
   }
 
-  @Test
-  fun `quotes and escapes spaces, backslashes and quotes for the argfile grammar`() {
+  test("quotes and escapes spaces, backslashes and quotes for the argfile grammar") {
     // Wrapped in quotes; backslashes doubled (argfile un-escapes \\ -> \); embedded quote escaped.
     assertEquals("\"/plain/path.jar\"", quoteForArgFile("/plain/path.jar"))
     assertEquals("\"/has a space/x.jar\"", quoteForArgFile("/has a space/x.jar"))
@@ -52,8 +48,7 @@ class JvmClasspathArgTest {
     assertEquals("\"weird\\\"name.jar\"", quoteForArgFile("weird\"name.jar"))
   }
 
-  @Test
-  fun `writes into a caller-supplied directory, for a spawn that cannot see the parent's tmp`() {
+  test("writes into a caller-supplied directory, for a spawn that cannot see the parent's tmp") {
     // A sandboxed playground daemon runs behind a jail with its own /tmp (bwrap --tmpfs /tmp), so
     // an argfile in the parent's temp dir would be invisible and the launcher would fail to read
     // its own classpath. The caller passes the one directory both sides can see.
@@ -69,8 +64,9 @@ class JvmClasspathArgTest {
     }
   }
 
-  @Test
-  fun `sweeps stale argfiles for dead PIDs while preserving live, self, legacy and unrelated files`() {
+  test(
+    "sweeps stale argfiles for dead PIDs while preserving live, self, legacy and unrelated files",
+  ) {
     val dir = java.nio.file.Files.createTempDirectory("argfile-sweep").toFile()
     try {
       val selfPid = ProcessHandle.current().pid()
@@ -100,8 +96,7 @@ class JvmClasspathArgTest {
     }
   }
 
-  @Test
-  fun `classpathArgFile automatically reclaims stale dead-PID argfiles in its directory`() {
+  test("classpathArgFile automatically reclaims stale dead-PID argfiles in its directory") {
     val dir = java.nio.file.Files.createTempDirectory("argfile-auto-sweep").toFile()
     try {
       // Spawn a short-lived process and wait for it to exit so its PID is genuinely dead.
@@ -125,8 +120,7 @@ class JvmClasspathArgTest {
     }
   }
 
-  @Test
-  fun `rejects an empty classpath`() {
+  test("rejects an empty classpath") {
     assertFailsWith<IllegalArgumentException> { classpathArgFile(emptyList()) }
   }
 }

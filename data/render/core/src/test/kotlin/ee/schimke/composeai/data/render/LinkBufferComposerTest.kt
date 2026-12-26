@@ -1,10 +1,10 @@
 package ee.schimke.composeai.data.render
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * `:data-render-core` has no Compose dependency — that is the whole reason [LinkBufferComposer]
@@ -40,18 +40,15 @@ private class BrokenFlagsClassLoader : ClassLoader(null) {
     else super.loadClass(name, resolve)
 }
 
-class LinkBufferComposerTest {
-
-  @Test
-  fun unsetPropertyIsNotRequested() {
+val LinkBufferComposerTest by testSuite {
+  test("unset property is not requested") {
     assertFalse(LinkBufferComposer.requested(null))
     assertFalse(LinkBufferComposer.requested(""))
     assertFalse(LinkBufferComposer.requested("   "))
     assertEquals(LinkBufferComposer.Request.Off, LinkBufferComposer.request(null))
   }
 
-  @Test
-  fun booleanValuesParse() {
+  test("boolean values parse") {
     assertTrue(LinkBufferComposer.requested("true"))
     assertTrue(LinkBufferComposer.requested(" TRUE "))
     assertFalse(LinkBufferComposer.requested("false"))
@@ -59,14 +56,12 @@ class LinkBufferComposerTest {
     assertEquals(LinkBufferComposer.Request.Off, LinkBufferComposer.request("false"))
   }
 
-  @Test
-  fun autoIsRequestedButNotRequired() {
+  test("auto is requested but not required") {
     assertTrue(LinkBufferComposer.requested(LinkBufferComposer.AUTO))
     assertEquals(LinkBufferComposer.Request.Preferred, LinkBufferComposer.request(" AUTO "))
   }
 
-  @Test
-  fun aTypoInTheFlagIsAnError() {
+  test("a typo in the flag is an error") {
     val failure =
       runCatching { LinkBufferComposer.requested("ture") }.exceptionOrNull()
         as? IllegalArgumentException
@@ -75,8 +70,7 @@ class LinkBufferComposerTest {
     assertTrue(failure.message!!.contains(LinkBufferComposer.AUTO))
   }
 
-  @Test
-  fun notRequestedNeverTouchesTheRuntime() {
+  test("not requested never touches the runtime") {
     val loader = FlagsClassLoader()
 
     assertEquals(
@@ -86,8 +80,7 @@ class LinkBufferComposerTest {
     assertFalse(loader.flagValue())
   }
 
-  @Test
-  fun requestedSetsTheFlagOnThatClassLoadersRuntime() {
+  test("requested sets the flag on that class loaders runtime") {
     val loader = FlagsClassLoader()
 
     assertEquals(
@@ -97,8 +90,7 @@ class LinkBufferComposerTest {
     assertTrue(loader.flagValue())
   }
 
-  @Test
-  fun applyingTwiceIsIdempotent() {
+  test("applying twice is idempotent") {
     val loader = FlagsClassLoader()
 
     LinkBufferComposer.applyIfRequested(loader, "true")
@@ -107,8 +99,7 @@ class LinkBufferComposerTest {
     assertTrue(loader.flagValue())
   }
 
-  @Test
-  fun aRuntimeWithoutTheFlagFailsLoudlyRatherThanSilentlyRenderingTheOldComposer() {
+  test("a runtime without the flag fails loudly rather than silently rendering the old composer") {
     // A Compose old enough to predate the opt-in, or new enough to have finished the migration.
     val failure = runCatching {
       LinkBufferComposer.applyIfRequested(object : ClassLoader(null) {}, "true")
@@ -119,8 +110,7 @@ class LinkBufferComposerTest {
     assertTrue(failure!!.message!!.contains(LinkBufferComposer.FLAG_FIELD))
   }
 
-  @Test
-  fun aRuntimeWhoseFlagWasRenamedAlsoFailsLoudly() {
+  test("a runtime whose flag was renamed also fails loudly") {
     val failure = runCatching {
       LinkBufferComposer.applyIfRequested(FlagsClassLoader("isSomethingElse"), "true")
     }
@@ -129,8 +119,7 @@ class LinkBufferComposerTest {
     assertTrue(failure is IllegalStateException)
   }
 
-  @Test
-  fun autoEnablesTheFlagWhereTheRuntimeHasIt() {
+  test("auto enables the flag where the runtime has it") {
     val loader = FlagsClassLoader()
 
     assertEquals(
@@ -145,23 +134,21 @@ class LinkBufferComposerTest {
    * the flag but cannot hand it over may well be able to *set* it, so absorbing that would render
    * the old composer under a notice blaming the Compose version and throw the real cause away.
    */
-  @Test
-  fun autoStillFailsWhenTheFlagCannotBeReadRatherThanIsAbsent() {
-    for (raw in listOf(LinkBufferComposer.AUTO, "true")) {
+  for (raw in listOf(LinkBufferComposer.AUTO, "true")) {
+    test("auto still fails when the flag cannot be read rather than is absent: $raw") {
       val failure = runCatching {
         LinkBufferComposer.applyIfRequested(BrokenFlagsClassLoader(), raw)
       }
         .exceptionOrNull()
 
-      assertTrue("$raw should fail, not degrade", failure is IllegalStateException)
+      assertTrue(failure is IllegalStateException, "$raw should fail, not degrade")
       // Names the real cause instead of asserting a version floor that was never established.
       assertTrue(failure!!.message!!.contains("LinkageError"))
       assertTrue(failure.cause is LinkageError)
     }
   }
 
-  @Test
-  fun autoRendersOnWhateverComposerARuntimeWithoutTheFlagHas() {
+  test("auto renders on whatever composer a runtime without the flag has") {
     // The module this exists for: `:samples:sdk-matrix` pins the `compose-bom-compat` floor on
     // purpose, so a repo-wide opt-in has to survive it rather than fail the whole render.
     assertEquals(
@@ -177,8 +164,7 @@ class LinkBufferComposerTest {
     )
   }
 
-  @Test
-  fun describeIsSilentUnlessTheOptInIsOn() {
+  test("describe is silent unless the opt in is on") {
     val previous = System.getProperty(LinkBufferComposer.PROPERTY)
     try {
       System.clearProperty(LinkBufferComposer.PROPERTY)
@@ -202,8 +188,7 @@ class LinkBufferComposerTest {
    * and go on reporting renders that never exercised the composer the run asked for, which is the
    * one outcome this whole class is built to prevent.
    */
-  @Test
-  fun describeSaysSoWhenAutoFoundNoFlagToSet() {
+  test("describe says so when auto found no flag to set") {
     val previous = System.getProperty(LinkBufferComposer.PROPERTY)
     try {
       System.setProperty(LinkBufferComposer.PROPERTY, LinkBufferComposer.AUTO)

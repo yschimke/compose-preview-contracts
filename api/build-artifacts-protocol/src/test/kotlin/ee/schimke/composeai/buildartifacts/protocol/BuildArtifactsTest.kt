@@ -1,17 +1,14 @@
 package ee.schimke.composeai.buildartifacts.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
 
-class BuildArtifactsTest {
-  private val json = Json { ignoreUnknownKeys = true }
-
-  @Test
-  fun `schema 1 files written by released aspects still decode`() {
+val BuildArtifactsTest by testSuite {
+  test("schema 1 files written by released aspects still decode") {
     val artifacts =
       json.decodeFromString<BuildArtifacts>(
         """
@@ -31,16 +28,14 @@ class BuildArtifactsTest {
     assertEquals(listOf("app/Ui.kt"), artifacts.sourceFiles)
   }
 
-  @Test
-  fun `a JVM target omits the android block and stays on schema 1`() {
+  test("a JVM target omits the android block and stays on schema 1") {
     val artifacts =
       BuildArtifacts.Builder("//app:ui", "cfg", listOf("a.jar"), listOf("a.jar")).build()
     assertEquals(BuildArtifacts.SCHEMA_VERSION_JVM, artifacts.schemaVersion)
     assertFalse("android" in Json.encodeToString(BuildArtifacts.serializer(), artifacts))
   }
 
-  @Test
-  fun `an android block selects schema 2 and round trips`() {
+  test("an android block selects schema 2 and round trips") {
     val android =
       AndroidBuildArtifacts.Builder("com.example.ui", "res.ap_", "AndroidManifest.xml")
         .apply {
@@ -62,8 +57,7 @@ class BuildArtifactsTest {
     assertEquals(android, android.newBuilder().build())
   }
 
-  @Test
-  fun `the link inputs the Android aspect writes decode and round trip`() {
+  test("the link inputs the Android aspect writes decode and round trip") {
     val artifacts =
       json.decodeFromString<BuildArtifacts>(
         """
@@ -110,15 +104,13 @@ class BuildArtifactsTest {
     assertEquals(artifacts.android, artifacts.android?.newBuilder()?.build())
   }
 
-  @Test
-  fun `an android block without link inputs omits them`() {
+  test("an android block without link inputs omits them") {
     val android = AndroidBuildArtifacts.Builder("com.example.ui", "res.ap_", "m.xml").build()
     assertNull(android.link)
     assertFalse("link" in Json.encodeToString(AndroidBuildArtifacts.serializer(), android))
   }
 
-  @Test
-  fun `runtime jar owners round-trip and are omitted when empty`() {
+  test("runtime jar owners round-trip and are omitted when empty") {
     val plain = BuildArtifacts.Builder("//app:ui", "cfg", listOf("a.jar"), listOf("a.jar")).build()
     assertFalse("runtimeJarOwners" in json.encodeToString(BuildArtifacts.serializer(), plain))
     val owned =
@@ -145,3 +137,5 @@ class BuildArtifactsTest {
     )
   }
 }
+
+private val json = Json { ignoreUnknownKeys = true }

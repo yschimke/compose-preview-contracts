@@ -1,9 +1,9 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * [MaterialIconRef] parsing, and — the test that actually earns the feature — the **exhaustive**
@@ -20,17 +20,8 @@ import org.junit.Test
  * Refresh both when bumping the icons artifact; a new icon whose identifier the rule can't map
  * fails here rather than silently shipping a wrong `data-material-icon-url`.
  */
-class MaterialIconRefTest {
-
-  private fun resource(name: String): List<String> =
-    checkNotNull(javaClass.classLoader.getResourceAsStream(name)) { "missing test resource $name" }
-      .bufferedReader()
-      .readLines()
-      .map { it.trim() }
-      .filter { it.isNotEmpty() }
-
-  @Test
-  fun parsesStyleAndName() {
+val MaterialIconRefTest by testSuite {
+  test("parses style and name") {
     val ref = checkNotNull(MaterialIconRef.parse("Filled.AccountCircle"))
     assertEquals("account_circle", ref.name)
     assertEquals(MaterialIconRef.Style.FILLED, ref.style)
@@ -38,8 +29,7 @@ class MaterialIconRefTest {
     assertEquals("https://fonts.gstatic.com/s/i/materialicons/account_circle/v1/24px.svg", ref.url)
   }
 
-  @Test
-  fun everyStyleMapsToItsOwnCdnFamily() {
+  test("every style maps to its own cdn family") {
     assertEquals(
       "materialicons",
       checkNotNull(MaterialIconRef.parse("Filled.Menu")).style.cdnFamily,
@@ -62,16 +52,14 @@ class MaterialIconRefTest {
     )
   }
 
-  @Test
-  fun autoMirroredCarriesTheFlagAndTheUnmirroredName() {
+  test("auto mirrored carries the flag and the unmirrored name") {
     val ref = checkNotNull(MaterialIconRef.parse("AutoMirrored.Filled.ArrowBack"))
     assertEquals("arrow_back", ref.name)
     assertEquals(MaterialIconRef.Style.FILLED, ref.style)
     assertTrue(ref.autoMirrored)
   }
 
-  @Test
-  fun nonMaterialVectorsDoNotParse() {
+  test("non material vectors do not parse") {
     // An app's own ImageVector, Compose's defaults, and anything not generator-shaped: no
     // annotation rather than a guess.
     assertNull(MaterialIconRef.parse(null))
@@ -84,8 +72,7 @@ class MaterialIconRefTest {
     assertNull(MaterialIconRef.parse("Some.Deeply.Nested.Name"))
   }
 
-  @Test
-  fun digitLeadingAndDigitBoundaryIdentifiers() {
+  test("digit leading and digit boundary identifiers") {
     // The generator prefixes a digit-leading icon with `_`, and those keep their digits welded to
     // the following letters — while an ordinary name breaks at every digit boundary.
     assertEquals("3d_rotation", checkNotNull(MaterialIconRef.parse("Filled._3dRotation")).name)
@@ -98,24 +85,21 @@ class MaterialIconRefTest {
     )
   }
 
-  @Test
-  fun acronymRunsBreakOnTheLastCapital() {
+  test("acronym runs break on the last capital") {
     assertEquals("sd_card", checkNotNull(MaterialIconRef.parse("Filled.SdCard")).name)
     assertEquals("g_mobiledata", checkNotNull(MaterialIconRef.parse("Filled.GMobiledata")).name)
     assertEquals("ac_unit", checkNotNull(MaterialIconRef.parse("Filled.AcUnit")).name)
     assertEquals("wifi", checkNotNull(MaterialIconRef.parse("Filled.Wifi")).name)
   }
 
-  @Test
-  fun exceptionsCoverWhatTheRuleCannotDerive() {
+  test("exceptions cover what the rule cannot derive") {
     assertEquals("crop_16_9", checkNotNull(MaterialIconRef.parse("Filled.Crop169")).name)
     assertEquals("grid_3x3", checkNotNull(MaterialIconRef.parse("Filled.Grid3x3")).name)
     assertEquals("co2", checkNotNull(MaterialIconRef.parse("Filled.Co2")).name)
     assertEquals("star_purple500", checkNotNull(MaterialIconRef.parse("Filled.StarPurple500")).name)
   }
 
-  @Test
-  fun everyExtendedIconMapsToACanonicalName() {
+  test("every extended icon maps to a canonical name") {
     val canonical = resource("material-icon-names.txt").toSet()
     // Brand icons live on the CDN but were dropped from the font, so they aren't in the codepoints
     // list. Verified reachable by hand (`materialicons/whatsapp/v1/24px.svg` → 200); allowed here
@@ -128,9 +112,18 @@ class MaterialIconRefTest {
         }
         .filter { (_, name) -> name !in canonical && name !in notInFont }
     assertEquals(
-      "identifiers with no canonical Material icon name",
       emptyList<Pair<String, String>>(),
       unmapped,
+      "identifiers with no canonical Material icon name",
     )
   }
 }
+
+private fun resource(name: String): List<String> =
+  checkNotNull(object {}.javaClass.classLoader.getResourceAsStream(name)) {
+      "missing test resource $name"
+    }
+    .bufferedReader()
+    .readLines()
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }

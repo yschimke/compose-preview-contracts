@@ -1,7 +1,9 @@
 package ee.schimke.composeai.uibuilder.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.security.MessageDigest
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -15,93 +17,25 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
-import org.junit.Assert.assertEquals
-import org.junit.Test
 
-class UiBuilderProtocolCompatibilityTest {
-  private val strictJson = Json {
-    classDiscriminator = "type"
-    encodeDefaults = false
-    explicitNulls = false
-    ignoreUnknownKeys = false
-  }
-
-  private val fixtures: Map<String, KSerializer<Any>> =
-    mapOf(
-      fixtureSerializer("catalog.json", CatalogCapabilityV1.serializer()),
-      fixtureSerializer("catalog-templates.json", CatalogTemplateDocumentsV1.serializer()),
-      fixtureSerializer("catalog-upgrade-delta.json", ServiceDeltaV1.serializer()),
-      // A design home is a sealed reference rather than a document field: pin both concrete wire
-      // forms independently so another implementation gets canonical bytes for each discriminator.
-      fixtureSerializer("design-home-server.json", DesignHomeV1.serializer()),
-      fixtureSerializer("design-home-repo.json", DesignHomeV1.serializer()),
-      fixtureSerializer("lossless-document-command.json", LosslessProtocolFixtureV1.serializer()),
-      fixtureSerializer("materialized-confetti.json", DesignDocumentV1.serializer()),
-      fixtureSerializer("materialized-jetcaster.json", DesignDocumentV1.serializer()),
-      // A design that defines a component and places it, which is the only fixture where a body
-      // hangs outside `roots` and a value reads a parameter rather than saying one.
-      fixtureSerializer("materialized-components.json", DesignDocumentV1.serializer()),
-      fixtureSerializer("design-state.json", DesignStateV1.serializer()),
-      fixtureSerializer("http-access-conflict-response.json", HttpResponseEnvelopeV1.serializer()),
-      fixtureSerializer("http-commands-request.json", HttpRequestEnvelopeV1.serializer()),
-      fixtureSerializer(
-        "http-catalog-upgrade-blocked-response.json",
-        HttpResponseEnvelopeV1.serializer(),
-      ),
-      fixtureSerializer(
-        "http-catalog-upgrade-preview-request.json",
-        HttpRequestEnvelopeV1.serializer(),
-      ),
-      fixtureSerializer(
-        "http-catalog-upgrade-preview-response.json",
-        HttpResponseEnvelopeV1.serializer(),
-      ),
-      fixtureSerializer("http-conflict-response.json", HttpResponseEnvelopeV1.serializer()),
-      fixtureSerializer("http-list-designs-request.json", HttpRequestEnvelopeV1.serializer()),
-      fixtureSerializer("http-list-designs-response.json", HttpResponseEnvelopeV1.serializer()),
-      fixtureSerializer("service-delta.json", ServiceDeltaV1.serializer()),
-      fixtureSerializer("mcp-design-access-response.json", McpResponseEnvelopeV1.serializer()),
-      fixtureSerializer("mcp-export-request.json", McpRequestEnvelopeV1.serializer()),
-      fixtureSerializer("mcp-export-response.json", McpResponseEnvelopeV1.serializer()),
-      fixtureSerializer("mcp-get-design-access-request.json", McpRequestEnvelopeV1.serializer()),
-      fixtureSerializer(
-        "mcp-update-design-access-request.json",
-        McpRequestEnvelopeV1.serializer(),
-      ),
-      fixtureSerializer("session-presence.json", DesignUpdateEnvelopeV1.serializer()),
-      // The three records that sit beside a design rather than inside it. Pinned here for the
-      // reason every other fixture is: a shipped host has these bytes on disk already, and the
-      // shape may gain a field but may never rename one.
-      fixtureSerializer("sidecar-links.json", DesignLinksV1.serializer()),
-      fixtureSerializer("sidecar-reference.json", DesignReferenceV1.serializer()),
-      fixtureSerializer("sidecar-comment-board.json", DesignCommentBoardV1.serializer()),
-      // The notification a host sends about one change to a board. Its `plain` format is parsed by
-      // receivers outside this codebase, which is what makes it a contract rather than a detail.
-      fixtureSerializer(
-        "comment-webhook-event.json",
-        DesignCommentWebhookEventV1.serializer(),
-      ),
-    )
-
-  @Test
-  fun everyV1FixtureStrictlyRoundTrips() {
-    fixtures.forEach { (name, serializer) ->
+@Suppress("DEPRECATION")
+val UiBuilderProtocolCompatibilityTest by testSuite {
+  for ((name, serializer) in fixtures) {
+    test("every V1 fixture strictly round trips: $name") {
       val original = strictJson.parseToJsonElement(fixture(name))
       val decoded = strictJson.decodeFromJsonElement(serializer, original)
       val encoded = strictJson.encodeToJsonElement(serializer, decoded)
-      assertEquals("round-trip mismatch for $name", original, encoded)
+      assertEquals(original, encoded, "round-trip mismatch for $name")
     }
   }
 
-  @Test
-  fun fixtureInventoryIsExplicit() {
+  test("fixture inventory is explicit") {
     val present =
       fixturesDir().listFiles().orEmpty().filter { it.extension == "json" }.map { it.name }.toSet()
     assertEquals(fixtures.keys, present)
   }
 
-  @Test
-  fun unknownFieldsAreRejectedByStrictReaders() {
+  test("unknown fields are rejected by strict readers") {
     val original = strictJson.parseToJsonElement(fixture("mcp-export-request.json")) as JsonObject
     val changed = JsonObject(original + ("futureField" to JsonPrimitive(true)))
     assertFailsWith<SerializationException> {
@@ -109,8 +43,7 @@ class UiBuilderProtocolCompatibilityTest {
     }
   }
 
-  @Test
-  fun requiredEnvelopeFieldsCannotDisappear() {
+  test("required envelope fields cannot disappear") {
     assertFailsWith<SerializationException> {
       strictJson.decodeFromString(
         HttpRequestEnvelopeV1.serializer(),
@@ -119,8 +52,7 @@ class UiBuilderProtocolCompatibilityTest {
     }
   }
 
-  @Test
-  fun actorIdentityIsExplicitAtTransportAndNestedCommandBoundaries() {
+  test("actor identity is explicit at transport and nested command boundaries") {
     val request =
       strictJson.decodeFromString(
         HttpRequestEnvelopeV1.serializer(),
@@ -143,8 +75,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(listRequest.actorId, requester.actorId)
   }
 
-  @Test
-  fun clientsCannotSupplyReducerPositionKeys() {
+  test("clients cannot supply reducer position keys") {
     assertFailsWith<SerializationException> {
       strictJson.decodeFromString(
         NodeLocationV1.serializer(),
@@ -153,8 +84,7 @@ class UiBuilderProtocolCompatibilityTest {
     }
   }
 
-  @Test
-  fun schemaVersionIsEncodedEvenWhenDefaultsAreDisabled() {
+  test("schema version is encoded even when defaults are disabled") {
     val encoded =
       strictJson.encodeToJsonElement(
         McpRequestEnvelopeV1.serializer(),
@@ -185,8 +115,7 @@ class UiBuilderProtocolCompatibilityTest {
    * a contract — a reducer written against `declareComponent` must keep matching it — and the
    * source has to survive the round trip or the drift check has nothing to compare.
    */
-  @Test
-  fun componentDeclarationsTravelAsMutationsAndKeepTheirSource() {
+  test("component declarations travel as mutations and keep their source") {
     val declare: DesignMutationV1 =
       DeclareComponentMutationV1(
         componentKey = "contribution-cell",
@@ -267,8 +196,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun anImportedComponentRecordsItsSourceAndAnAuthoredOneAddsNothing() {
+  test("an imported component records its source and an authored one adds nothing") {
     // Both switches on: this is the encoder that would write `"source": null` for every
     // component ever authored, and so the one that catches `@EncodeDefault(NEVER)` going missing.
     // The strict reader used elsewhere in this class has `explicitNulls = false` and omits a null
@@ -309,8 +237,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun documentHashTracksCanonicalContentAndSurvivesSerialization() {
+  test("document hash tracks canonical content and survives serialization") {
     val firstHash = sha256("{\"revision\":42}")
     val secondHash = sha256("{\"revision\":43}")
     assertNotEquals(firstHash, secondHash)
@@ -332,8 +259,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(outcome, strictJson.decodeFromString(AcceptedOutcomeV1.serializer(), encoded))
   }
 
-  @Test
-  fun legacyDeltaWithoutDocumentTimestampStillRoundTrips() {
+  test("legacy delta without document timestamp still round trips") {
     val original = strictJson.parseToJsonElement(fixture("service-delta.json"))
     val decoded = strictJson.decodeFromJsonElement(ServiceDeltaV1.serializer(), original)
 
@@ -341,8 +267,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(original, strictJson.encodeToJsonElement(ServiceDeltaV1.serializer(), decoded))
   }
 
-  @Test
-  fun designHomesUseKindAndLegacyDocumentsRemainHomeLess() {
+  test("design homes use kind and legacy documents remain home less") {
     val homes =
       listOf<DesignHomeV1>(
         DesignHomeV1.Server(url = "http://127.0.0.1:8787", designId = "settings"),
@@ -378,8 +303,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(withHome, strictJson.decodeFromJsonElement(DesignDocumentV1.serializer(), encoded))
   }
 
-  @Test
-  fun catalogUpgradePreviewBindsAnOrderedDiffToTheExactCandidate() {
+  test("catalog upgrade preview binds an ordered diff to the exact candidate") {
     val envelope =
       strictJson.decodeFromString(
         HttpResponseEnvelopeV1.serializer(),
@@ -405,8 +329,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun blockedCatalogUpgradeHasDiagnosticsWithoutACandidate() {
+  test("blocked catalog upgrade has diagnostics without a candidate") {
     val envelope =
       strictJson.decodeFromString(
         HttpResponseEnvelopeV1.serializer(),
@@ -421,8 +344,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(CatalogUpgradeIssueSeverityV1.ERROR, preview.issues.single().severity)
   }
 
-  @Test
-  fun catalogRollbackIsAnAcceptedCompensatingHistoryEvent() {
+  test("catalog rollback is an accepted compensating history event") {
     val delta =
       strictJson.decodeFromString(
         ServiceDeltaV1.serializer(),
@@ -443,86 +365,29 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(listOf(14L, 15L), delta.operations.map { it.outcome.sequence })
   }
 
-  @Test
-  fun materializedBenchmarkDocumentsRetainCanonicalHashesAndExplicitZeroEdges() {
-    val expectedHashes =
-      mapOf(
-        "materialized-confetti.json" to
-          "7a19916f450c735be6ebecfad46498f994d33abcaebf196cac24b5d539eac517",
-        "materialized-jetcaster.json" to
-          "09b7af04ab546421f72b81b1c49564f044790b8f2db4d2304dc66ff73c148643",
-      )
-    expectedHashes.forEach { (name, expectedHash) ->
+  val expectedHashes =
+    mapOf(
+      "materialized-confetti.json" to
+        "7a19916f450c735be6ebecfad46498f994d33abcaebf196cac24b5d539eac517",
+      "materialized-jetcaster.json" to
+        "09b7af04ab546421f72b81b1c49564f044790b8f2db4d2304dc66ff73c148643",
+    )
+  for ((name, expectedHash) in expectedHashes) {
+    test(
+      "materialized benchmark documents retain canonical hashes and explicit zero edges: $name",
+    ) {
       val original = strictJson.parseToJsonElement(fixture(name))
       val decoded = strictJson.decodeFromJsonElement(DesignDocumentV1.serializer(), original)
       val encoded = strictJson.encodeToJsonElement(DesignDocumentV1.serializer(), decoded)
 
-      assertEquals("materialized round-trip mismatch for $name", original, encoded)
+      assertEquals(original, encoded, "materialized round-trip mismatch for $name")
       assertEquals(true, encoded.toString().contains("\"startDp\":0"))
-      assertEquals("source hash mismatch for $name", expectedHash, sha256(canonicalJson(original)))
-      assertEquals("encoded hash mismatch for $name", expectedHash, sha256(canonicalJson(encoded)))
+      assertEquals(expectedHash, sha256(canonicalJson(original)), "source hash mismatch for $name")
+      assertEquals(expectedHash, sha256(canonicalJson(encoded)), "encoded hash mismatch for $name")
     }
   }
 
-  /**
-   * Every subclass discriminator the sealed hierarchy declares, read from the serializer.
-   *
-   * From the descriptor rather than `sealedSubclasses`, which needs `kotlin-reflect` on the test
-   * classpath — and this asks the better question anyway: what a client sees is the serial name,
-   * not the Kotlin class.
-   */
-  @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-  private fun modifierSerialNames(): Set<String> =
-    DesignModifierV1.serializer().descriptor.getElementDescriptor(1).elementNames.toSet()
-
-  private fun fixture(name: String): String = File(fixturesDir(), name).readText()
-
-  private fun sha256(value: String): String =
-    MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray()).joinToString("") { byte
-      ->
-      "%02x".format(byte)
-    }
-
-  private fun canonicalJson(element: JsonElement): String =
-    when (element) {
-      is JsonObject ->
-        element.entries
-          .sortedBy { it.key }
-          .joinToString(separator = ",", prefix = "{", postfix = "}") { (key, value) ->
-            "${JsonPrimitive(key)}:${canonicalJson(value)}"
-          }
-      is JsonArray ->
-        element.joinToString(
-          separator = ",",
-          prefix = "[",
-          postfix = "]",
-          transform = ::canonicalJson,
-        )
-      is JsonPrimitive -> {
-        val number = element.takeUnless { it.isString }?.doubleOrNull
-        if (number != null && number % 1.0 == 0.0) number.toLong().toString()
-        else element.toString()
-      }
-    }
-
-  @Suppress("UNCHECKED_CAST")
-  private fun <T : Any> fixtureSerializer(
-    name: String,
-    serializer: KSerializer<T>,
-  ): Pair<String, KSerializer<Any>> = name to serializer as KSerializer<Any>
-
-  private fun fixturesDir(): File {
-    var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
-    while (directory != null) {
-      val candidate = File(directory, "docs/ui-builder/protocol-fixtures/v1")
-      if (candidate.isDirectory) return candidate
-      directory = directory.parentFile
-    }
-    error("could not locate UI builder v1 fixtures from ${System.getProperty("user.dir")}")
-  }
-
-  @Test
-  fun stateAuthoringMutationsRoundTripInsideACommandBatch() {
+  test("state authoring mutations round trip inside a command batch") {
     // They have to survive as `DesignMutationV1`, not just on their own: a client sends them inside
     // `DesignCommandV1.operations`, so the discriminator is what carries them.
     val wire =
@@ -563,8 +428,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun hostLogicRidesTheDocumentAndIsSetAndRemovedByItsOwnMutations() {
+  test("host logic rides the document and is set and removed by its own mutations") {
     val legacy =
       strictJson.decodeFromString(
         DesignDocumentV1.serializer(),
@@ -611,8 +475,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun aHostActionCarriesANameAndAtMostOneValue() {
+  test("a host action carries a name and at most one value") {
     val wire =
       """
       {"type":"setEventBinding","nodeId":"key-7","event":"click",
@@ -649,8 +512,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun removingAStateVariableIsNotSpelledAsAnAbsentDeclaration() {
+  test("removing a state variable is not spelled as an absent declaration") {
     // Strict readers run with explicitNulls = false, so an absent field and a null one are the same
     // bytes. If removal were `declaration: null`, it would be indistinguishable from a malformed
     // declare — so a declare without one is rejected outright and removal has its own type.
@@ -662,8 +524,7 @@ class UiBuilderProtocolCompatibilityTest {
     }
   }
 
-  @Test
-  fun unsettingAPropertyHasItsOwnMutationAndSurvivesInsideACommandBatch() {
+  test("unsetting a property has its own mutation and survives inside a command batch") {
     // The explicit spelling of what a null `setProperty` already means to the server (#480): a
     // property leaves the node. Inside `DesignCommandV1.operations`, because the discriminator is
     // what carries it, and beside the set it undoes.
@@ -698,8 +559,7 @@ class UiBuilderProtocolCompatibilityTest {
     }
   }
 
-  @Test
-  fun unbindingAnEventSurvivesEncodingRatherThanBecomingAnAbsentField() {
+  test("unbinding an event survives encoding rather than becoming an absent field") {
     // Strict readers run with encodeDefaults = false. When `actions` had a default of `emptyList()`
     // an unbind encoded to nothing at all, so the reducer could not tell "remove this handler" from
     // "I said nothing about handlers". Required, it is always on the wire.
@@ -711,8 +571,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(unbind, strictJson.decodeFromJsonElement(DesignMutationV1.serializer(), encoded))
   }
 
-  @Test
-  fun aModifierChainRoundTripsInOrderInsideACommandBatch() {
+  test("a modifier chain round trips in order inside a command batch") {
     // Order is the contract for a modifier chain: padding-then-size is a different layout from
     // size-then-padding. A round trip that preserved the set and not the sequence would be wrong,
     // so this asserts the whole list positionally. That every *type* round trips is
@@ -761,8 +620,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun clearingModifiersSurvivesEncodingRatherThanBecomingAnAbsentField() {
+  test("clearing modifiers survives encoding rather than becoming an absent field") {
     // Same trap as SetEventBindingMutationV1.actions, and the reason `modifiers` has no default:
     // with encodeDefaults = false a defaulted empty list is dropped, so "this node has no
     // modifiers any more" would reach the reducer as "I said nothing about modifiers".
@@ -774,8 +632,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(cleared, strictJson.decodeFromJsonElement(DesignMutationV1.serializer(), encoded))
   }
 
-  @Test
-  fun anEnvironmentWithoutATypefaceStillDecodes() {
+  test("an environment without a typeface still decodes") {
     // The field is additive, so every document written before it existed must still read. With
     // explicitNulls = false the absent field and an explicit null are the same wire, and both mean
     // "the renderer's platform default" rather than "a face called null".
@@ -795,8 +652,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun aTypefaceIsCarriedAsABareFamilyName() {
+  test("a typeface is carried as a bare family name") {
     // The value is a family name, never a file or a URL: the document says WHICH face, and the
     // renderer decides whether it vendors that family or downloads it. A fixture that let a URL
     // through here would make the document host-specific.
@@ -819,8 +675,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun settingAndResettingATypefaceRoundTripUnderTheirDiscriminators() {
+  test("setting and resetting a typeface round trip under their discriminators") {
     val set: EnvironmentChangeV1 = SetTypefaceEnvironmentChangeV1("Space Grotesk")
     val reset: EnvironmentChangeV1 = ResetTypefaceEnvironmentChangeV1
 
@@ -842,8 +697,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(EnvironmentFieldV1.TYPEFACE, reset.field)
   }
 
-  @Test
-  fun `a Remote profile round-trips under its serial names and is absent when unset`() {
+  test("a Remote profile round-trips under its serial names and is absent when unset") {
     assertEquals(
       listOf("wear-widgets", "launcher-widgets-v6", "launcher-widgets-v7", "androidx"),
       RemoteProfileTargetV1.entries.map {
@@ -902,8 +756,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun `the environment keeps the constructor and copy it had before remoteProfile`() {
+  test("the environment keeps the constructor and copy it had before remoteProfile") {
     // The positional shape released consumers compiled against: sixteen parameters, no profile.
     val environment =
       DesignEnvironmentV1(
@@ -935,19 +788,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(120, resized.heightDp)
   }
 
-  private fun wffEnvironment() =
-    DesignEnvironmentV1(
-      widthDp = 192,
-      heightDp = 192,
-      density = 2.0,
-      theme = ThemeV1.DARK,
-      locale = "en",
-      fontScale = 1.0,
-      layoutDirection = LayoutDirectionV1.LTR,
-    )
-
-  @Test
-  fun `a WFF version defaults to 2, is absent at the default and round-trips otherwise`() {
+  test("a WFF version defaults to 2, is absent at the default and round-trips otherwise") {
     val plain = wffEnvironment()
     assertEquals(2, plain.wffVersion)
     val eager = Json {
@@ -974,8 +815,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(5, DesignEnvironmentV1.MAX_WFF_VERSION)
   }
 
-  @Test
-  fun `a reader that predates the WFF version keeps working over a document that sets one`() {
+  test("a reader that predates the WFF version keeps working over a document that sets one") {
     val v3 = wffEnvironment().newBuilder().apply { wffVersion = 3 }.build()
     val wire = strictJson.encodeToJsonElement(DesignEnvironmentV1.serializer(), v3) as JsonObject
     // Old readers ignore unknown keys (the Json in service use does), and lose only the version.
@@ -988,8 +828,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(true, "wffVersion" in wire)
   }
 
-  @Test
-  fun `the environment keeps the constructor and copy it had before wffVersion`() {
+  test("the environment keeps the constructor and copy it had before wffVersion") {
     // The positional shape released consumers compiled against: seventeen parameters.
     val environment =
       DesignEnvironmentV1(
@@ -1038,8 +877,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(200, resized.heightDp)
   }
 
-  @Test
-  fun `setting and resetting a WFF version round-trip under their discriminators`() {
+  test("setting and resetting a WFF version round-trip under their discriminators") {
     val set: EnvironmentChangeV1 = SetWffVersionEnvironmentChangeV1.Builder(3).build()
     assertEquals(set, (set as SetWffVersionEnvironmentChangeV1).newBuilder().build())
     val reset: EnvironmentChangeV1 = ResetWffVersionEnvironmentChangeV1
@@ -1059,9 +897,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(EnvironmentFieldV1.WFF_VERSION, reset.field)
   }
 
-  @Suppress("DEPRECATION")
-  @Test
-  fun `single-value environment changes build through a Builder identically to the constructor`() {
+  test("single-value environment changes build through a Builder identically to the constructor") {
     val ser = EnvironmentChangeV1.serializer()
     fun check(
       built: EnvironmentChangeV1,
@@ -1206,8 +1042,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(640, wider.value)
   }
 
-  @Test
-  fun `setting and resetting a Remote profile round-trip under their discriminators`() {
+  test("setting and resetting a Remote profile round-trip under their discriminators") {
     val set: EnvironmentChangeV1 =
       SetRemoteProfileEnvironmentChangeV1(
         RemoteProfileV1.Builder(RemoteProfileTargetV1.LAUNCHER_WIDGETS_V6).build(),
@@ -1228,8 +1063,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(EnvironmentFieldV1.REMOTE_PROFILE, reset.field)
   }
 
-  @Test
-  fun everyModifierTypeIsCarriedByTheLosslessFixture() {
+  test("every modifier type is carried by the lossless fixture") {
     // The vocabulary and the fixture are two halves of one promise: the fixture is what proves a
     // type survives a strict round trip, and a modifier that is not in it is a type nothing has
     // ever encoded. Reflected over the sealed hierarchy rather than listed, so the next modifier
@@ -1254,8 +1088,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(modifierSerialNames(), carried)
   }
 
-  @Test
-  fun aScopedModifierNamesTheAxisItsScopeAligns() {
+  test("a scoped modifier names the axis its scope aligns") {
     // Three alignment modifiers rather than one with every value: a Row aligns vertically and a
     // Column horizontally, so a single `align` would carry values half its uses must ignore, and
     // a document could say "align this row child to the start" and mean nothing.
@@ -1279,8 +1112,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun theFillsStayFieldlessSoStoredDocumentsKeepTheirBytes() {
+  test("the fills stay fieldless so stored documents keep their bytes") {
     // `fillMaxWidth(0.5f)` is deliberately absent: these three are data objects whose encoded form
     // is the discriminator and nothing else, and giving them a fraction would change the bytes of
     // every document already stored — and every canonical hash taken over one.
@@ -1292,8 +1124,7 @@ class UiBuilderProtocolCompatibilityTest {
     }
   }
 
-  @Test
-  fun everyEnvironmentFieldHasAChangeThatNamesIt() {
+  test("every environment field has a change that names it") {
     // The enum and the change set are two halves of one vocabulary. A field with no change is a
     // value a client can read and never write — which is exactly how `typeface` would have shipped
     // if only the document class had been touched.
@@ -1325,8 +1156,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(EnvironmentFieldV1.entries.toSet(), named)
   }
 
-  @Test
-  fun `asset size and provenance are never encoded when absent`() {
+  test("asset size and provenance are never encoded when absent") {
     val plain =
       AssetBindingV1("image/png", "sha256:abc", UploadedAssetSourceV1("assets/a.png"), 8, 8)
     val encoded = strictJson.encodeToJsonElement(AssetBindingV1.serializer(), plain) as JsonObject
@@ -1356,14 +1186,10 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(described, roundTrip)
   }
 
-  @Test
-  fun `an asset quota rides on the design state and its rejection code is named`() {
+  test("an asset quota rides on the design state and its rejection code is named") {
     val quota = AssetQuotaV1(usedBytes = 900, limitBytes = 1_000, maxAssetBytes = 500)
     val encoded = strictJson.encodeToJsonElement(AssetQuotaV1.serializer(), quota) as JsonObject
-    assertEquals(
-      setOf("usedBytes", "limitBytes", "maxAssetBytes"),
-      encoded.keys,
-    )
+    assertEquals(setOf("usedBytes", "limitBytes", "maxAssetBytes"), encoded.keys)
     assertEquals(
       "assetQuotaExceeded",
       (strictJson.encodeToJsonElement(
@@ -1374,8 +1200,7 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 
-  @Test
-  fun `a conflict explanation is optional and round trips`() {
+  test("a conflict explanation is optional and round trips") {
     val bare = CommandConflictV1(ConflictCodeV1.STALE_PROPERTY_WRITE, "card", "text", 4)
     val bareJson =
       strictJson.encodeToJsonElement(CommandConflictV1.serializer(), bare) as JsonObject
@@ -1399,8 +1224,7 @@ class UiBuilderProtocolCompatibilityTest {
    * that break, and compose-preview-server's tests found it (86 failures). These are the
    * descriptors 3.12.0 exposed, and they must keep existing.
    */
-  @Test
-  fun `constructors that earlier releases call keep their default-argument form`() {
+  test("constructors that earlier releases call keep their default-argument form") {
     val marker = Class.forName("kotlin.jvm.internal.DefaultConstructorMarker")
     fun hasDefaultsConstructor(type: Class<*>, vararg leading: Class<*>) {
       val parameters = leading.toList() + Int::class.javaPrimitiveType!! + marker
@@ -1439,8 +1263,7 @@ class UiBuilderProtocolCompatibilityTest {
       )
   }
 
-  @Test
-  fun `the design environment has a builder that carries every field`() {
+  test("the design environment has a builder that carries every field") {
     val profile =
       RemoteProfileV1.Builder(RemoteProfileTargetV1.WEAR_WIDGETS)
         .also { it.experimental = true }
@@ -1480,8 +1303,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(null, built.newBuilder().also { it.remoteProfile = null }.build().remoteProfile)
   }
 
-  @Test
-  fun `builders construct and derive the types that keep gaining fields`() {
+  test("builders construct and derive the types that keep gaining fields") {
     val binding =
       AssetBindingV1.Builder("image/png", "sha256:abc", UploadedAssetSourceV1("assets/a.png"))
         .also {
@@ -1521,8 +1343,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(10L, state.assetQuota?.limitBytes)
   }
 
-  @Test
-  fun aBatchCarriesTheRevisionItsAuthorSawOnlyWhenItDiffers() {
+  test("a batch carries the revision its author saw only when it differs") {
     val ops =
       listOf<DesignMutationV1>(
         InsertNodeMutationV1(
@@ -1555,8 +1376,7 @@ class UiBuilderProtocolCompatibilityTest {
     assertEquals(13L, replayed.newBuilder().apply { baseRevision = 13 }.build().baseRevision)
   }
 
-  @Test
-  fun `a host input's declaration decodes and keeps its persistence`() {
+  test("a host input's declaration decodes and keeps its persistence") {
     // The editor has written `"persistence": "host"` since host inputs shipped; a service decoding
     // the document refused it until StatePersistenceV1 named it.
     val wire =
@@ -1569,6 +1389,136 @@ class UiBuilderProtocolCompatibilityTest {
     )
   }
 }
+
+private val strictJson = Json {
+  classDiscriminator = "type"
+  encodeDefaults = false
+  explicitNulls = false
+  ignoreUnknownKeys = false
+}
+
+private val fixtures: Map<String, KSerializer<Any>> =
+  mapOf(
+    fixtureSerializer("catalog.json", CatalogCapabilityV1.serializer()),
+    fixtureSerializer("catalog-templates.json", CatalogTemplateDocumentsV1.serializer()),
+    fixtureSerializer("catalog-upgrade-delta.json", ServiceDeltaV1.serializer()),
+    // A design home is a sealed reference rather than a document field: pin both concrete wire
+    // forms independently so another implementation gets canonical bytes for each discriminator.
+    fixtureSerializer("design-home-server.json", DesignHomeV1.serializer()),
+    fixtureSerializer("design-home-repo.json", DesignHomeV1.serializer()),
+    fixtureSerializer("lossless-document-command.json", LosslessProtocolFixtureV1.serializer()),
+    fixtureSerializer("materialized-confetti.json", DesignDocumentV1.serializer()),
+    fixtureSerializer("materialized-jetcaster.json", DesignDocumentV1.serializer()),
+    // A design that defines a component and places it, which is the only fixture where a body
+    // hangs outside `roots` and a value reads a parameter rather than saying one.
+    fixtureSerializer("materialized-components.json", DesignDocumentV1.serializer()),
+    fixtureSerializer("design-state.json", DesignStateV1.serializer()),
+    fixtureSerializer("http-access-conflict-response.json", HttpResponseEnvelopeV1.serializer()),
+    fixtureSerializer("http-commands-request.json", HttpRequestEnvelopeV1.serializer()),
+    fixtureSerializer(
+      "http-catalog-upgrade-blocked-response.json",
+      HttpResponseEnvelopeV1.serializer(),
+    ),
+    fixtureSerializer(
+      "http-catalog-upgrade-preview-request.json",
+      HttpRequestEnvelopeV1.serializer(),
+    ),
+    fixtureSerializer(
+      "http-catalog-upgrade-preview-response.json",
+      HttpResponseEnvelopeV1.serializer(),
+    ),
+    fixtureSerializer("http-conflict-response.json", HttpResponseEnvelopeV1.serializer()),
+    fixtureSerializer("http-list-designs-request.json", HttpRequestEnvelopeV1.serializer()),
+    fixtureSerializer("http-list-designs-response.json", HttpResponseEnvelopeV1.serializer()),
+    fixtureSerializer("service-delta.json", ServiceDeltaV1.serializer()),
+    fixtureSerializer("mcp-design-access-response.json", McpResponseEnvelopeV1.serializer()),
+    fixtureSerializer("mcp-export-request.json", McpRequestEnvelopeV1.serializer()),
+    fixtureSerializer("mcp-export-response.json", McpResponseEnvelopeV1.serializer()),
+    fixtureSerializer("mcp-get-design-access-request.json", McpRequestEnvelopeV1.serializer()),
+    fixtureSerializer(
+      "mcp-update-design-access-request.json",
+      McpRequestEnvelopeV1.serializer(),
+    ),
+    fixtureSerializer("session-presence.json", DesignUpdateEnvelopeV1.serializer()),
+    // The three records that sit beside a design rather than inside it. Pinned here for the
+    // reason every other fixture is: a shipped host has these bytes on disk already, and the
+    // shape may gain a field but may never rename one.
+    fixtureSerializer("sidecar-links.json", DesignLinksV1.serializer()),
+    fixtureSerializer("sidecar-reference.json", DesignReferenceV1.serializer()),
+    fixtureSerializer("sidecar-comment-board.json", DesignCommentBoardV1.serializer()),
+    // The notification a host sends about one change to a board. Its `plain` format is parsed by
+    // receivers outside this codebase, which is what makes it a contract rather than a detail.
+    fixtureSerializer(
+      "comment-webhook-event.json",
+      DesignCommentWebhookEventV1.serializer(),
+    ),
+  )
+
+/**
+ * Every subclass discriminator the sealed hierarchy declares, read from the serializer.
+ *
+ * From the descriptor rather than `sealedSubclasses`, which needs `kotlin-reflect` on the test
+ * classpath — and this asks the better question anyway: what a client sees is the serial name, not
+ * the Kotlin class.
+ */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+private fun modifierSerialNames(): Set<String> =
+  DesignModifierV1.serializer().descriptor.getElementDescriptor(1).elementNames.toSet()
+
+private fun fixture(name: String): String = File(fixturesDir(), name).readText()
+
+private fun sha256(value: String): String =
+  MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray()).joinToString("") { byte ->
+    "%02x".format(byte)
+  }
+
+private fun canonicalJson(element: JsonElement): String =
+  when (element) {
+    is JsonObject ->
+      element.entries
+        .sortedBy { it.key }
+        .joinToString(separator = ",", prefix = "{", postfix = "}") { (key, value) ->
+          "${JsonPrimitive(key)}:${canonicalJson(value)}"
+        }
+    is JsonArray ->
+      element.joinToString(
+        separator = ",",
+        prefix = "[",
+        postfix = "]",
+        transform = ::canonicalJson,
+      )
+    is JsonPrimitive -> {
+      val number = element.takeUnless { it.isString }?.doubleOrNull
+      if (number != null && number % 1.0 == 0.0) number.toLong().toString() else element.toString()
+    }
+  }
+
+@Suppress("UNCHECKED_CAST")
+private fun <T : Any> fixtureSerializer(
+  name: String,
+  serializer: KSerializer<T>,
+): Pair<String, KSerializer<Any>> = name to serializer as KSerializer<Any>
+
+private fun fixturesDir(): File {
+  var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+  while (directory != null) {
+    val candidate = File(directory, "docs/ui-builder/protocol-fixtures/v1")
+    if (candidate.isDirectory) return candidate
+    directory = directory.parentFile
+  }
+  error("could not locate UI builder v1 fixtures from ${System.getProperty("user.dir")}")
+}
+
+private fun wffEnvironment() =
+  DesignEnvironmentV1(
+    widthDp = 192,
+    heightDp = 192,
+    density = 2.0,
+    theme = ThemeV1.DARK,
+    locale = "en",
+    fontScale = 1.0,
+    layoutDirection = LayoutDirectionV1.LTR,
+  )
 
 @Serializable
 private data class LosslessProtocolFixtureV1(

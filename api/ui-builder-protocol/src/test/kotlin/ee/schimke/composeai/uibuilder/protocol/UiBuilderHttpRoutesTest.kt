@@ -1,7 +1,10 @@
 package ee.schimke.composeai.uibuilder.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -15,9 +18,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 /**
  * Bodies on the routes [UiBuilderHttpRoutesV1] names, exactly as each side writes them today.
@@ -164,22 +164,8 @@ internal object HttpGoldens {
       """"message":"Exported design document revision 0 (sha256:abc)."}]}"""
 }
 
-class UiBuilderHttpRoutesTest {
-  /** `UI_BUILDER_JSON`: every `/api/ui-builder/v1` body the server writes and reads. */
-  private val serverJson = Json {
-    encodeDefaults = true
-    explicitNulls = false
-    ignoreUnknownKeys = false
-  }
-
-  /** `ServeHttpServer`'s companion `JSON`: the admin listing. */
-  private val adminJson = Json { encodeDefaults = true }
-
-  /** What a client reading with defaults sees. */
-  private val defaultJson = Json
-
-  @Test
-  fun `route constants are the server's paths`() {
+val UiBuilderHttpRoutesTest by testSuite {
+  test("route constants are the server's paths") {
     assertEquals("/api/ui-builder/v1/requests", UiBuilderHttpRoutesV1.REQUESTS_PATH)
     assertEquals("/api/ui-builder/v1/designs/{designId}", UiBuilderHttpRoutesV1.DESIGN_PATH)
     assertEquals(
@@ -208,8 +194,7 @@ class UiBuilderHttpRoutesTest {
     assertEquals(2, UiBuilderHttpRoutesV1.API_LEVEL)
   }
 
-  @Test
-  fun `the editor link is the shape ha-designs builds`() {
+  test("the editor link is the shape ha-designs builds") {
     // `UiBuilderConfig.designUrl`: `<browserUrl>/ui-builder/<encoded id>`.
     val link =
       UiBuilderHttpRoutesV1.EDITOR_DESIGN_PATH.replace(
@@ -219,8 +204,7 @@ class UiBuilderHttpRoutesTest {
     assertEquals("/ui-builder/card-light-m1abc2", link)
   }
 
-  @Test
-  fun `credential names are the ones the server reads`() {
+  test("credential names are the ones the server reads") {
     assertEquals("X-Compose-Preview-Token", UiBuilderHttpCredentialsV1.TOKEN_HEADER)
     assertEquals("token", UiBuilderHttpCredentialsV1.TOKEN_QUERY)
     assertEquals("X-Compose-Preview-Admin-Token", UiBuilderHttpCredentialsV1.ADMIN_TOKEN_HEADER)
@@ -230,8 +214,7 @@ class UiBuilderHttpRoutesTest {
     assertEquals("X-UI-Builder-Revision", UiBuilderHttpRoutesV1.REVISION_HEADER)
   }
 
-  @Test
-  fun `the document ha-designs puts decodes as the server decodes it`() {
+  test("the document ha-designs puts decodes as the server decodes it") {
     val document =
       serverJson.decodeFromString(
         DesignDocumentV1.serializer(),
@@ -248,8 +231,7 @@ class UiBuilderHttpRoutesTest {
     )
   }
 
-  @Test
-  fun `a document carrying a top-level template marker is refused`() {
+  test("a document carrying a top-level template marker is refused") {
     // ha-designs' studio strips `template` before it creates (CardStudio), because the server
     // decodes strictly and a `template` key is a 400, not an ignored field.
     val withTemplate =
@@ -262,8 +244,7 @@ class UiBuilderHttpRoutesTest {
     }
   }
 
-  @Test
-  fun `the stored document reads back with every field ha-designs sent`() {
+  test("the stored document reads back with every field ha-designs sent") {
     // `GET /api/ui-builder/v1/designs/{id}` answers the document as the server encodes it,
     // defaults included. ha-designs reads it as a plain JsonObject: everything it put is there,
     // with the same value.
@@ -279,8 +260,7 @@ class UiBuilderHttpRoutesTest {
     assertEquals(stored, serverJson.decodeFromJsonElement(DesignDocumentV1.serializer(), served))
   }
 
-  @Test
-  fun `ha-designs' envelope requests decode strictly`() {
+  test("ha-designs' envelope requests decode strictly") {
     val access =
       serverJson.decodeFromString(
         HttpRequestEnvelopeV1.serializer(),
@@ -305,25 +285,20 @@ class UiBuilderHttpRoutesTest {
     )
   }
 
-  @Test
-  fun `server response envelopes round trip byte for byte`() {
-    listOf(
-        HttpGoldens.SERVER_DESIGN_ACCESS_RESPONSE,
-        HttpGoldens.SERVER_INVALID_ENVELOPE,
-        HttpGoldens.SERVER_UNAUTHORIZED_ENVELOPE,
-        HttpGoldens.SERVER_ACTOR_MISMATCH_ENVELOPE,
-      )
-      .forEach { golden ->
-        val decoded = serverJson.decodeFromString(HttpResponseEnvelopeV1.serializer(), golden)
-        assertEquals(
-          golden,
-          serverJson.encodeToString(HttpResponseEnvelopeV1.serializer(), decoded),
-        )
-      }
+  for ((name, golden) in
+    mapOf(
+      "server design access response" to HttpGoldens.SERVER_DESIGN_ACCESS_RESPONSE,
+      "server invalid envelope" to HttpGoldens.SERVER_INVALID_ENVELOPE,
+      "server unauthorized envelope" to HttpGoldens.SERVER_UNAUTHORIZED_ENVELOPE,
+      "server actor mismatch envelope" to HttpGoldens.SERVER_ACTOR_MISMATCH_ENVELOPE,
+    )) {
+    test("server response envelopes round trip byte for byte: $name") {
+      val decoded = serverJson.decodeFromString(HttpResponseEnvelopeV1.serializer(), golden)
+      assertEquals(golden, serverJson.encodeToString(HttpResponseEnvelopeV1.serializer(), decoded))
+    }
   }
 
-  @Test
-  fun `ha-designs reads the access response where the server puts it`() {
+  test("ha-designs reads the access response where the server puts it") {
     // `editors()`: `response.type == designAccess`, then the owner and every editor grant.
     val payload =
       defaultJson
@@ -339,8 +314,7 @@ class UiBuilderHttpRoutesTest {
     assertEquals("github:octocat", grant.getValue("actorId").jsonPrimitive.content)
   }
 
-  @Test
-  fun `ha-designs reads the catalog pin where the server puts it`() {
+  test("ha-designs reads the catalog pin where the server puts it") {
     // `servedPin()`:
     // `response.catalogs[].benchmark.{catalogSystemId,catalogRevision,nativeRuntimeId}`.
     val catalog =
@@ -374,36 +348,40 @@ class UiBuilderHttpRoutesTest {
     )
   }
 
-  @Test
-  fun `identity bodies round trip byte for byte under any encoder`() {
-    listOf(
-        HttpGoldens.SERVER_IDENTITY_OPERATOR,
-        HttpGoldens.SERVER_IDENTITY_OPERATOR_WITH_SIGN_IN,
-        HttpGoldens.SERVER_IDENTITY_READER,
-        HttpGoldens.SERVER_IDENTITY_ANONYMOUS,
-      )
-      .forEach { golden ->
-        val decoded = serverJson.decodeFromString(UiBuilderIdentityV1.serializer(), golden)
-        assertEquals(golden, serverJson.encodeToString(UiBuilderIdentityV1.serializer(), decoded))
-        // `@EncodeDefault` on both ends: the same bytes whether or not the encoder writes defaults.
-        assertEquals(golden, defaultJson.encodeToString(UiBuilderIdentityV1.serializer(), decoded))
-      }
-    listOf(HttpGoldens.SERVER_IDENTITY_REFUSAL, HttpGoldens.SERVER_IDENTITY_REFUSAL_NO_SIGN_IN)
-      .forEach { golden ->
-        val decoded = serverJson.decodeFromString(UiBuilderIdentityRefusalV1.serializer(), golden)
-        assertEquals(
-          golden,
-          serverJson.encodeToString(UiBuilderIdentityRefusalV1.serializer(), decoded),
-        )
-        assertEquals(
-          golden,
-          defaultJson.encodeToString(UiBuilderIdentityRefusalV1.serializer(), decoded),
-        )
-      }
+  for ((name, golden) in
+    mapOf(
+      "operator" to HttpGoldens.SERVER_IDENTITY_OPERATOR,
+      "operator with sign-in" to HttpGoldens.SERVER_IDENTITY_OPERATOR_WITH_SIGN_IN,
+      "reader" to HttpGoldens.SERVER_IDENTITY_READER,
+      "anonymous" to HttpGoldens.SERVER_IDENTITY_ANONYMOUS,
+    )) {
+    test("identity bodies round trip byte for byte under any encoder: $name") {
+      val decoded = serverJson.decodeFromString(UiBuilderIdentityV1.serializer(), golden)
+      assertEquals(golden, serverJson.encodeToString(UiBuilderIdentityV1.serializer(), decoded))
+      // `@EncodeDefault` on both ends: the same bytes whether or not the encoder writes defaults.
+      assertEquals(golden, defaultJson.encodeToString(UiBuilderIdentityV1.serializer(), decoded))
+    }
   }
 
-  @Test
-  fun `the identity builder writes the server's bytes`() {
+  for ((name, golden) in
+    mapOf(
+      "refusal" to HttpGoldens.SERVER_IDENTITY_REFUSAL,
+      "refusal without sign-in" to HttpGoldens.SERVER_IDENTITY_REFUSAL_NO_SIGN_IN,
+    )) {
+    test("identity bodies round trip byte for byte under any encoder: $name") {
+      val decoded = serverJson.decodeFromString(UiBuilderIdentityRefusalV1.serializer(), golden)
+      assertEquals(
+        golden,
+        serverJson.encodeToString(UiBuilderIdentityRefusalV1.serializer(), decoded),
+      )
+      assertEquals(
+        golden,
+        defaultJson.encodeToString(UiBuilderIdentityRefusalV1.serializer(), decoded),
+      )
+    }
+  }
+
+  test("the identity builder writes the server's bytes") {
     val operator =
       UiBuilderIdentityV1.Builder(UiBuilderHttpCredentialsV1.OPERATOR_ACTOR_ID)
         .apply {
@@ -432,8 +410,7 @@ class UiBuilderHttpRoutesTest {
     assertEquals(true, older.designVisibilitySupported)
   }
 
-  @Test
-  fun `ha-designs reads the identity the way the server writes it`() {
+  test("ha-designs reads the identity the way the server writes it") {
     // `dashboardPreviewAccess()`: authorized when 200 and `signedIn == true`; `signInUrl` offered.
     val signedIn = defaultJson.parseToJsonElement(HttpGoldens.SERVER_IDENTITY_READER).jsonObject
     assertEquals(JsonPrimitive(true), signedIn["signedIn"])
@@ -444,8 +421,7 @@ class UiBuilderHttpRoutesTest {
     )
   }
 
-  @Test
-  fun `the admin listing round trips byte for byte`() {
+  test("the admin listing round trips byte for byte") {
     val decoded =
       adminJson.decodeFromString(
         UiBuilderAdminDesignsV1.serializer(),
@@ -468,8 +444,7 @@ class UiBuilderHttpRoutesTest {
     assertEquals(quarantined.designId, quarantined.title)
   }
 
-  @Test
-  fun `the admin builder writes the server's bytes`() {
+  test("the admin builder writes the server's bytes") {
     val listing =
       UiBuilderAdminDesignsV1.Builder()
         .apply {
@@ -511,8 +486,7 @@ class UiBuilderHttpRoutesTest {
     assertEquals(listing, listing.newBuilder().build())
   }
 
-  @Test
-  fun `ha-designs filters the admin listing on fields the server writes`() {
+  test("ha-designs filters the admin listing on fields the server writes") {
     // `designsFor()`: catalogSystemId, a JsonNull unusableReason, ownerActorId, collaborators,
     // designId and createdAtEpochMillis.
     val rows =
@@ -536,8 +510,7 @@ class UiBuilderHttpRoutesTest {
     assertEquals(1750000000000, row.getValue("createdAtEpochMillis").jsonPrimitive.long)
   }
 
-  @Test
-  fun `the rc artifact round trips and names its revision`() {
+  test("the rc artifact round trips and names its revision") {
     val artifact =
       serverJson.decodeFromString(ExportArtifactV1.serializer(), HttpGoldens.SERVER_RC_ARTIFACT)
     assertEquals(ExportFormatV1.RC, artifact.format)
@@ -547,35 +520,48 @@ class UiBuilderHttpRoutesTest {
       serverJson.encodeToString(ExportArtifactV1.serializer(), artifact),
     )
   }
+}
 
-  private fun assertSubset(expected: JsonElement, actual: JsonElement?, path: String) {
-    if (expected is JsonObject) {
-      val actualObject = actual as? JsonObject ?: error("$path: expected an object, got $actual")
-      expected.forEach { (key, value) -> assertSubset(value, actualObject[key], "$path.$key") }
-    } else if (expected is JsonArray) {
-      val actualArray = actual as? JsonArray ?: error("$path: expected an array, got $actual")
-      assertEquals("$path size", expected.size, actualArray.size)
-      expected.forEachIndexed { i, value -> assertSubset(value, actualArray[i], "$path[$i]") }
-    } else if (
-      expected is JsonPrimitive &&
-        actual is JsonPrimitive &&
-        expected.doubleOrNull != null &&
-        !expected.isString
-    ) {
-      // `1` and `1.0` are the same number: a Double field re-encodes an integer literal as `1.0`.
-      assertEquals(path, expected.content.toDouble(), actual.content.toDouble(), 0.0)
-    } else {
-      assertEquals(path, expected, actual)
-    }
-  }
+/** `UI_BUILDER_JSON`: every `/api/ui-builder/v1` body the server writes and reads. */
+private val serverJson = Json {
+  encodeDefaults = true
+  explicitNulls = false
+  ignoreUnknownKeys = false
+}
 
-  private fun fixturesDir(): File {
-    var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
-    while (directory != null) {
-      val candidate = File(directory, "docs/ui-builder/protocol-fixtures/v1")
-      if (candidate.isDirectory) return candidate
-      directory = directory.parentFile
-    }
-    error("could not locate UI builder v1 fixtures from ${System.getProperty("user.dir")}")
+/** `ServeHttpServer`'s companion `JSON`: the admin listing. */
+private val adminJson = Json { encodeDefaults = true }
+
+/** What a client reading with defaults sees. */
+private val defaultJson = Json
+
+private fun assertSubset(expected: JsonElement, actual: JsonElement?, path: String) {
+  if (expected is JsonObject) {
+    val actualObject = actual as? JsonObject ?: error("$path: expected an object, got $actual")
+    expected.forEach { (key, value) -> assertSubset(value, actualObject[key], "$path.$key") }
+  } else if (expected is JsonArray) {
+    val actualArray = actual as? JsonArray ?: error("$path: expected an array, got $actual")
+    assertEquals(expected.size, actualArray.size, "$path size")
+    expected.forEachIndexed { i, value -> assertSubset(value, actualArray[i], "$path[$i]") }
+  } else if (
+    expected is JsonPrimitive &&
+      actual is JsonPrimitive &&
+      expected.doubleOrNull != null &&
+      !expected.isString
+  ) {
+    // `1` and `1.0` are the same number: a Double field re-encodes an integer literal as `1.0`.
+    assertEquals(expected.content.toDouble(), actual.content.toDouble(), 0.0, path)
+  } else {
+    assertEquals(expected, actual, path)
   }
+}
+
+private fun fixturesDir(): File {
+  var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+  while (directory != null) {
+    val candidate = File(directory, "docs/ui-builder/protocol-fixtures/v1")
+    if (candidate.isDirectory) return candidate
+    directory = directory.parentFile
+  }
+  error("could not locate UI builder v1 fixtures from ${System.getProperty("user.dir")}")
 }

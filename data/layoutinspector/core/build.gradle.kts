@@ -3,16 +3,17 @@ plugins {
   id("composeai.maven-publishing")
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.serialization)
+  id("composeai.testballoon-conventions")
 }
 
 dependencies {
+  testImplementation(kotlin("test"))
 
   // The wire shapes this module's differs produce live in the protocol, not here: a wire field's
   // type belongs to the wire. This is the arrow that used to point the other way — until 2.1.0
   // `:daemon-protocol` `api`-exported THIS module, which made every protocol consumer resolve it.
   api(project(":daemon-protocol"))
   api(libs.kotlinx.serialization.json)
-  testImplementation(libs.junit)
 }
 
 composeAiMavenPublishing {

@@ -1,6 +1,6 @@
 package ee.schimke.composeai.catalog.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -29,15 +29,8 @@ import kotlinx.serialization.json.putJsonArray
  * with the same value. Together: today's server already conforms, and the contract drops nothing
  * the server says about the fields it types.
  */
-class CatalogReadTest {
-  /** `ServeHttpServer`'s companion `JSON`: what writes both bodies. */
-  private val serverJson = Json { encodeDefaults = true }
-
-  /** How a catalog reader decodes: the server sends more than the contract types. */
-  private val readerJson = Json { ignoreUnknownKeys = true }
-
-  @Test
-  fun `status golden is what the server writes`() {
+val CatalogReadTest by testSuite {
+  test("status golden is what the server writes") {
     assertEquals(
       CatalogReadGoldens.STATUS,
       serverJson.encodeToString(
@@ -47,8 +40,7 @@ class CatalogReadTest {
     )
   }
 
-  @Test
-  fun `status decodes as the catalog list`() {
+  test("status decodes as the catalog list") {
     val status = decodeProjected(CatalogReadStatusV1.serializer(), CatalogReadGoldens.STATUS)
     assertEquals(CatalogReadStatusV1.SCHEMA, status.schema)
     assertEquals("3.192.0", status.version)
@@ -74,8 +66,7 @@ class CatalogReadTest {
     assertEquals("/tiles/", pending.path)
   }
 
-  @Test
-  fun `previews golden is what the server writes`() {
+  test("previews golden is what the server writes") {
     assertEquals(
       CatalogReadGoldens.PREVIEWS,
       serverJson.encodeToString(
@@ -85,8 +76,7 @@ class CatalogReadTest {
     )
   }
 
-  @Test
-  fun `previews decode with knobs and watch-face renderers`() {
+  test("previews decode with knobs and watch-face renderers") {
     val body = decodeProjected(CatalogReadPreviewsV1.serializer(), CatalogReadGoldens.PREVIEWS)
     assertEquals(CatalogReadRoutesV1.SERVE_SCHEMA, body.schema)
     assertEquals("Wear Material 3", body.module)
@@ -112,8 +102,7 @@ class CatalogReadTest {
     assertTrue(rc.available && rc.isDefault)
   }
 
-  @Test
-  fun `bodies built through the builders write the server's bytes`() {
+  test("bodies built through the builders write the server's bytes") {
     // A second host (or a test double) adopting the types writes what the server writes, whatever
     // its encoder's settings: every server default is @EncodeDefault.
     val plain = Json
@@ -137,8 +126,7 @@ class CatalogReadTest {
     )
   }
 
-  @Test
-  fun `a body with no catalog list is still a status`() {
+  test("a body with no catalog list is still a status") {
     val status =
       readerJson.decodeFromString(
         CatalogReadStatusV1.serializer(),
@@ -147,15 +135,13 @@ class CatalogReadTest {
     assertEquals(emptyList(), status.catalogList)
   }
 
-  @Test
-  fun `a preview without an id is refused`() {
+  test("a preview without an id is refused") {
     assertFailsWith<SerializationException> {
       readerJson.decodeFromString(CatalogReadPreviewV1.serializer(), """{"label":"x"}""")
     }
   }
 
-  @Test
-  fun `the api is catalog-read level 2, and level 1 is still named`() {
+  test("the api is catalog-read level 2, and level 1 is still named") {
     assertEquals("catalog-read", CatalogReadRoutesV1.API_NAME)
     assertEquals(2, CatalogReadRoutesV1.API_LEVEL)
     assertEquals(1, CatalogReadRoutesV1.API_LEVEL_1)
@@ -163,51 +149,55 @@ class CatalogReadTest {
     assertEquals("compose-preview-serve/v3", CatalogReadRoutesV1.SERVE_SCHEMA)
   }
 
-  @Test
-  fun `previews carry the served revision`() {
+  test("previews carry the served revision") {
     val body = decodeProjected(CatalogReadPreviewsV1.serializer(), CatalogReadGoldens.PREVIEWS)
     assertEquals(CatalogReadGoldens.SERVED, body.revision)
     assertEquals(body, body.newBuilder().build())
   }
 
-  @Test
-  fun `a level-1 previews body, with no revision key, still decodes`() {
+  test("a level-1 previews body, with no revision key, still decodes") {
     val level1 =
       JsonObject(Json.parseToJsonElement(CatalogReadGoldens.PREVIEWS).jsonObject - "revision")
     val body = readerJson.decodeFromJsonElement(CatalogReadPreviewsV1.serializer(), level1)
     assertNull(body.revision)
     assertEquals(2, body.previews.size)
   }
+}
 
-  private fun <T> decodeProjected(serializer: KSerializer<T>, body: String): T {
-    val value = readerJson.decodeFromString(serializer, body)
-    assertProjection(
-      Json.parseToJsonElement(body),
-      serverJson.encodeToJsonElement(serializer, value),
-    )
-    return value
-  }
+/** `ServeHttpServer`'s companion `JSON`: what writes both bodies. */
+private val serverJson = Json { encodeDefaults = true }
 
-  /**
-   * Every key [typed] has is in [server] with an equal value, recursively: the contract type is a
-   * faithful projection of the server's body.
-   */
-  private fun assertProjection(server: JsonElement, typed: JsonElement, path: String = "$") {
-    when (typed) {
-      is JsonObject -> {
-        val obj = server as? JsonObject ?: fail("$path: server sent ${server}, contract an object")
-        typed.forEach { (key, value) ->
-          val sent = obj[key] ?: fail("$path.$key: the server does not send this key")
-          assertProjection(sent, value, "$path.$key")
-        }
+/** How a catalog reader decodes: the server sends more than the contract types. */
+private val readerJson = Json { ignoreUnknownKeys = true }
+
+private fun <T> decodeProjected(serializer: KSerializer<T>, body: String): T {
+  val value = readerJson.decodeFromString(serializer, body)
+  assertProjection(
+    Json.parseToJsonElement(body),
+    serverJson.encodeToJsonElement(serializer, value),
+  )
+  return value
+}
+
+/**
+ * Every key [typed] has is in [server] with an equal value, recursively: the contract type is a
+ * faithful projection of the server's body.
+ */
+private fun assertProjection(server: JsonElement, typed: JsonElement, path: String = "$") {
+  when (typed) {
+    is JsonObject -> {
+      val obj = server as? JsonObject ?: fail("$path: server sent ${server}, contract an object")
+      typed.forEach { (key, value) ->
+        val sent = obj[key] ?: fail("$path.$key: the server does not send this key")
+        assertProjection(sent, value, "$path.$key")
       }
-      is JsonArray -> {
-        val array = server as? JsonArray ?: fail("$path: server sent ${server}, contract an array")
-        assertEquals(array.size, typed.size, "$path: array size")
-        typed.forEachIndexed { i, value -> assertProjection(array[i], value, "$path[$i]") }
-      }
-      else -> assertEquals(server, typed, path)
     }
+    is JsonArray -> {
+      val array = server as? JsonArray ?: fail("$path: server sent ${server}, contract an array")
+      assertEquals(array.size, typed.size, "$path: array size")
+      typed.forEachIndexed { i, value -> assertProjection(array[i], value, "$path[$i]") }
+    }
+    else -> assertEquals(server, typed, path)
   }
 }
 

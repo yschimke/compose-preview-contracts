@@ -1,14 +1,12 @@
 package ee.schimke.composeai.daemon.devices
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-class DeviceDimensionsTest {
-
-  @Test
-  fun knownDeviceIdsResolveRepresentativeCatalogEntries() {
+val DeviceDimensionsTest by testSuite {
+  test("known device ids resolve representative catalog entries") {
     assertEquals(
       DeviceDimensions.DeviceSpec(393, 851, 2.75f),
       DeviceDimensions.resolve("id:pixel_5"),
@@ -27,34 +25,29 @@ class DeviceDimensionsTest {
     )
   }
 
-  @Test
-  fun unknownDeviceIdFallsThroughToDefault() {
+  test("unknown device id falls through to default") {
     assertEquals(DeviceDimensions.DEFAULT, DeviceDimensions.resolve("id:typo_phone"))
   }
 
-  @Test
-  fun nullDeviceReturnsDefault() {
+  test("null device returns default") {
     assertEquals(DeviceDimensions.DEFAULT, DeviceDimensions.resolve(null))
   }
 
-  @Test
-  fun specStringParsesDimensionsAndDpi() {
+  test("spec string parses dimensions and dpi") {
     assertEquals(
       DeviceDimensions.DeviceSpec(400, 800, 2.0f),
       DeviceDimensions.resolve("spec:width=400dp,height=800dp,dpi=320"),
     )
   }
 
-  @Test
-  fun specStringLandscapeOrientationResolvesLandscapeGeometry() {
+  test("spec string landscape orientation resolves landscape geometry") {
     assertEquals(
       DeviceDimensions.DeviceSpec(800, 400, DeviceDimensions.DEFAULT_DENSITY),
       DeviceDimensions.resolve("spec:width=400dp,height=800dp,orientation=landscape"),
     )
   }
 
-  @Test
-  fun specStringPortraitOrientationRotatesALandscapeSpec() {
+  test("spec string portrait orientation rotates a landscape spec") {
     // #3547, one layer earlier than the override lane: `orientation=portrait` used to be dropped
     // here (only `landscape` was handled), so `@PreviewScreenSizes`' own "Tablet" entry —
     // `spec:width=1280dp,height=800dp,dpi=240,orientation=portrait` — rendered landscape, pixel for
@@ -65,8 +58,7 @@ class DeviceDimensionsTest {
     )
   }
 
-  @Test
-  fun specStringOrientationIsIdempotent() {
+  test("spec string orientation is idempotent") {
     // "Make it look like this", not "flip it": a request the spec already satisfies is a no-op, in
     // both directions, so re-resolving the same string can never oscillate.
     assertEquals(
@@ -79,8 +71,7 @@ class DeviceDimensionsTest {
     )
   }
 
-  @Test
-  fun specStringSquareFrameAndUnknownOrientationNeverSwap() {
+  test("spec string square frame and unknown orientation never swap") {
     assertEquals(
       DeviceDimensions.DeviceSpec(227, 227, 2.0f, isRound = true),
       DeviceDimensions.resolve(
@@ -93,8 +84,7 @@ class DeviceDimensionsTest {
     )
   }
 
-  @Test
-  fun specStringParentInheritsCatalogGeometry() {
+  test("spec string parent inherits catalog geometry") {
     // Studio's device picker writes `spec:parent=…` the moment you pick a device and change
     // anything about it. Unresolved, the picked device vanished into the 400×800 default.
     assertEquals(
@@ -107,8 +97,7 @@ class DeviceDimensionsTest {
     )
   }
 
-  @Test
-  fun specStringParentRotatesAndAcceptsOverrides() {
+  test("spec string parent rotates and accepts overrides") {
     // The reported gesture — pick a tablet, then pick Portrait — as Studio spells it in an
     // annotation. Pixel Tablet is 1280×800dp @2.0×.
     assertEquals(
@@ -122,8 +111,7 @@ class DeviceDimensionsTest {
     )
   }
 
-  @Test
-  fun specStringUnknownParentFallsBackLikeADeviceId() {
+  test("spec string unknown parent falls back like a device id") {
     assertEquals(DeviceDimensions.DEFAULT, DeviceDimensions.resolve("spec:parent=typo_phone"))
     assertEquals(
       DeviceDimensions.DEFAULT_WEAR,
@@ -131,53 +119,46 @@ class DeviceDimensionsTest {
     )
   }
 
-  @Test
-  fun specStringPreservesIsRoundParameter() {
+  test("spec string preserves is round parameter") {
     assertEquals(
       DeviceDimensions.DeviceSpec(227, 227, 2.0f, isRound = true),
       DeviceDimensions.resolve("spec:width=227dp,height=227dp,dpi=320,isRound=true"),
     )
   }
 
-  @Test
-  fun specStringToleratesIgnoredCutoutParameter() {
+  test("spec string tolerates ignored cutout parameter") {
     assertEquals(
       DeviceDimensions.DeviceSpec(411, 914, DeviceDimensions.DEFAULT_DENSITY),
       DeviceDimensions.resolve("spec:width=411dp,height=914dp,dpi=420,cutout=corner"),
     )
   }
 
-  @Test
-  fun specStringPreservesShapeRoundParameter() {
+  test("spec string preserves shape round parameter") {
     assertEquals(
       DeviceDimensions.DeviceSpec(227, 227, 2.0f, isRound = true),
       DeviceDimensions.resolve("spec:width=227dp,height=227dp,dpi=320,Shape=ROUND"),
     )
   }
 
-  @Test
-  fun specStringWithoutDpiUsesDefaultDensity() {
+  test("spec string without dpi uses default density") {
     assertEquals(
       DeviceDimensions.DeviceSpec(400, 800, DeviceDimensions.DEFAULT_DENSITY),
       DeviceDimensions.resolve("spec:width=400,height=800"),
     )
   }
 
-  @Test
-  fun unknownWearDeviceUsesWearDefault() {
+  test("unknown wear device uses wear default") {
     assertEquals(DeviceDimensions.DEFAULT_WEAR, DeviceDimensions.resolve("foo_wear_bar"))
   }
 
-  @Test
-  fun explicitDimensionsShortCircuitDeviceString() {
+  test("explicit dimensions short circuit device string") {
     assertEquals(
       DeviceDimensions.DeviceSpec(200, 400, DeviceDimensions.DEFAULT_DENSITY),
       DeviceDimensions.resolve("id:pixel_5", widthDp = 200, heightDp = 400),
     )
   }
 
-  @Test
-  fun knownDeviceIdsContainRepresentativeCategories() {
+  test("known device ids contain representative categories") {
     val ids = DeviceDimensions.KNOWN_DEVICE_IDS
 
     assertFalse(ids.isEmpty())

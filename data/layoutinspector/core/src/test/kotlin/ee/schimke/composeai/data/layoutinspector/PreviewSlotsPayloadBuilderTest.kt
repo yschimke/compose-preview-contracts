@@ -1,7 +1,7 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
 
 /**
  * [PreviewSlotsPayload] is constructed by consumers in other repositories from a compiled artifact,
@@ -10,10 +10,8 @@ import org.junit.Test
  * a consumer compiled against the previous release dies at its own call site. Neither is reachable
  * now, so neither can break. The Builder is what construction goes through instead.
  */
-class PreviewSlotsPayloadBuilderTest {
-
-  @Test
-  fun `newBuilder round-trips every property`() {
+val PreviewSlotsPayloadBuilderTest by testSuite {
+  test("newBuilder round-trips every property") {
     // A property added to the class and forgotten in `newBuilder` fails here rather than being
     // silently dropped on the way to a consumer.
     val payload =
@@ -24,8 +22,7 @@ class PreviewSlotsPayloadBuilderTest {
     assertEquals(emptyList<PreviewSlot>(), payload.slots)
   }
 
-  @Test
-  fun `the builder derives a modified payload without touching the original`() {
+  test("the builder derives a modified payload without touching the original") {
     val original = PreviewSlotsPayload.Builder("com.example.Filled", emptyList()).build()
     val derived = original.newBuilder().also { it.previewId = "com.example.Outlined" }.build()
 

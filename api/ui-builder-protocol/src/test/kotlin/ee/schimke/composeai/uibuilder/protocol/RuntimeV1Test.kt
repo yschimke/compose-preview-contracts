@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.security.MessageDigest
 import java.util.Base64
@@ -10,17 +11,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Test
 
-class RuntimeV1Test {
-  private val json = Json {
-    encodeDefaults = true
-    ignoreUnknownKeys = false
-    explicitNulls = false
-  }
-
-  @Test
-  fun `manifest artifact descriptor and renderer messages retain their wire fields`() {
+val RuntimeV1Test by testSuite {
+  test("manifest artifact descriptor and renderer messages retain their wire fields") {
     val digest = "a".repeat(64)
     val manifest =
       UiBuilderRuntimeManifestV1(
@@ -73,8 +66,7 @@ class RuntimeV1Test {
     assertEquals(UI_BUILDER_RENDERER_PROTOCOL_SCHEMA_V1, message.schema)
   }
 
-  @Test
-  fun `manifest schema versions remain strict`() {
+  test("manifest schema versions remain strict") {
     val digest = "a".repeat(64)
     val v2 =
       json.encodeToString(
@@ -96,8 +88,7 @@ class RuntimeV1Test {
     }
   }
 
-  @Test
-  fun `shared validation rejects unsafe identity paths and digest mismatches`() {
+  test("shared validation rejects unsafe identity paths and digest mismatches") {
     val manifest =
       UiBuilderRuntimeManifestV2(
         runtimeId = "latest",
@@ -127,8 +118,7 @@ class RuntimeV1Test {
     assertEquals(null, normalizeUiBuilderRuntimeAssetPathV1("a/../b"))
   }
 
-  @Test
-  fun `tree integrity framing matches the cross-language vector`() {
+  test("tree integrity framing matches the cross-language vector") {
     val fixture = json.parseToJsonElement(fixtureFile().readText()).jsonObject
     assertEquals(
       UI_BUILDER_RUNTIME_INTEGRITY_ALGORITHM_V1,
@@ -152,16 +142,22 @@ class RuntimeV1Test {
       )
     }
   }
-
-  private fun fixtureFile(): File {
-    var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
-    while (directory != null) {
-      val candidate = File(directory, "docs/ui-builder/runtime-fixtures/v1/tree-integrity.json")
-      if (candidate.isFile) return candidate
-      directory = directory.parentFile
-    }
-    error("could not locate UI-builder runtime fixtures from ${System.getProperty("user.dir")}")
-  }
-
-  private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 }
+
+private val json = Json {
+  encodeDefaults = true
+  ignoreUnknownKeys = false
+  explicitNulls = false
+}
+
+private fun fixtureFile(): File {
+  var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+  while (directory != null) {
+    val candidate = File(directory, "docs/ui-builder/runtime-fixtures/v1/tree-integrity.json")
+    if (candidate.isFile) return candidate
+    directory = directory.parentFile
+  }
+  error("could not locate UI-builder runtime fixtures from ${System.getProperty("user.dir")}")
+}
+
+private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }

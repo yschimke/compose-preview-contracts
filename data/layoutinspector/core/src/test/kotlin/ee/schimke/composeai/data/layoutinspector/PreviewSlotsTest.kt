@@ -1,27 +1,11 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
-class PreviewSlotsTest {
-
-  private fun node(
-    tag: String? = null,
-    bounds: String = "0,0,0,0",
-    placed: Boolean = true,
-    children: List<ComposeSemanticsNode> = emptyList(),
-  ) =
-    ComposeSemanticsNode(
-      nodeId = "0",
-      boundsInRoot = bounds,
-      testTag = tag,
-      placed = placed,
-      children = children,
-    )
-
-  @Test
-  fun `a slot marker inside a trial-measured subtree marks nothing`() {
+val PreviewSlotsTest by testSuite {
+  test("a slot marker inside a trial-measured subtree marks nothing") {
     // The copy a `SubcomposeLayout` measures and never places carries the same markers as the
     // arrangement it chose — at the origin, because an unplaced node has no position.
     val slots =
@@ -45,8 +29,7 @@ class PreviewSlotsTest {
     assertEquals(listOf("leadingIcon"), slots.map { it.name })
   }
 
-  @Test
-  fun `extracts named, bounded slots from dp-slot testTags, depth-first`() {
+  test("extracts named, bounded slots from dp-slot testTags, depth-first") {
     val tree =
       ComposeSemanticsPayload(
         node(
@@ -71,8 +54,7 @@ class PreviewSlotsTest {
     assertEquals(32, icon.height)
   }
 
-  @Test
-  fun `parses scope and scroll attributes from the tag - bare tags read as unknown`() {
+  test("parses scope and scroll attributes from the tag - bare tags read as unknown") {
     val tree =
       ComposeSemanticsPayload(
         node(
@@ -97,8 +79,7 @@ class PreviewSlotsTest {
     assertEquals(false, slots.getValue("plain").scrolling)
   }
 
-  @Test
-  fun `unknown attributes and scope values are ignored, name still parses`() {
+  test("unknown attributes and scope values are ignored, name still parses") {
     val tree =
       ComposeSemanticsPayload(
         node(
@@ -112,8 +93,7 @@ class PreviewSlotsTest {
     assertEquals(true, slot.scrolling)
   }
 
-  @Test
-  fun `maps every scope wire token`() {
+  test("maps every scope wire token") {
     assertEquals(SlotScope.ROW, SlotScope.fromWire("row"))
     assertEquals(SlotScope.COLUMN, SlotScope.fromWire("column"))
     assertEquals(SlotScope.BOX, SlotScope.fromWire("box"))
@@ -122,8 +102,7 @@ class PreviewSlotsTest {
     assertEquals(SlotScope.UNKNOWN, SlotScope.fromWire("nope"))
   }
 
-  @Test
-  fun `skips blank names and malformed bounds, never throws`() {
+  test("skips blank names and malformed bounds, never throws") {
     val tree =
       ComposeSemanticsPayload(
         node(
@@ -138,18 +117,30 @@ class PreviewSlotsTest {
     assertEquals(listOf("ok"), PreviewSlots.extractSlots(tree).map { it.name })
   }
 
-  @Test
-  fun `is empty for a tree with no slot markers`() {
+  test("is empty for a tree with no slot markers") {
     assertEquals(
       emptyList<PreviewSlot>(),
       PreviewSlots.extractSlots(ComposeSemanticsPayload(node())),
     )
   }
 
-  @Test
-  fun `parses and rejects bounds wire forms`() {
+  test("parses and rejects bounds wire forms") {
     assertEquals(SlotBounds(0, 0, 200, 100), SlotBounds.parse("0,0,200,100"))
     assertNull(SlotBounds.parse("1,2,3"))
     assertNull(SlotBounds.parse("a,b,c,d"))
   }
 }
+
+private fun node(
+  tag: String? = null,
+  bounds: String = "0,0,0,0",
+  placed: Boolean = true,
+  children: List<ComposeSemanticsNode> = emptyList(),
+) =
+  ComposeSemanticsNode(
+    nodeId = "0",
+    boundsInRoot = bounds,
+    testTag = tag,
+    placed = placed,
+    children = children,
+  )

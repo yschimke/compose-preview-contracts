@@ -1,16 +1,13 @@
 package ee.schimke.composeai.daemon.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
 
 /** The cases file's wire shape: what a producer writes and `render-cases` reads. */
-class RemoteDocumentCasesTest {
-  private val json = Json { ignoreUnknownKeys = true }
-
-  @Test
-  fun `a producer's file reads with the daemon's own value and profile names`() {
+val RemoteDocumentCasesTest by testSuite {
+  test("a producer's file reads with the daemon's own value and profile names") {
     val file =
       json.decodeFromString(
         RemoteDocumentCasesV1.serializer(),
@@ -39,8 +36,7 @@ class RemoteDocumentCasesTest {
     assertEquals(RemoteNamedValue.FloatValue(0.5f), case.namedValues["level"])
   }
 
-  @Test
-  fun `a built file round-trips, leaving out what it doesn't set`() {
+  test("a built file round-trips, leaving out what it doesn't set") {
     val case =
       RemoteDocumentCaseV1.Builder("tile/launcher/on", "documents/tile/launcher.rc", 200, 100)
         .apply {
@@ -58,3 +54,5 @@ class RemoteDocumentCasesTest {
     assertEquals(case, case.newBuilder().build())
   }
 }
+
+private val json = Json { ignoreUnknownKeys = true }

@@ -1,11 +1,11 @@
 package ee.schimke.composeai.discovery
 
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
-class ScreenDocumentWireTest {
-  @Test
-  fun `legacy document retains its exact JSON and defaults`() {
+val ScreenDocumentWireTest by testSuite {
+  test("legacy document retains its exact JSON and defaults") {
     val wire =
       """{"name":"Legacy","root":{"componentId":"text","arguments":{"text":{"type":"ee.schimke.composeai.discovery.ScreenValue.Text","value":"Hello"}}}}"""
     val document = Json.decodeFromString<ScreenDocument>(wire)
@@ -18,8 +18,7 @@ class ScreenDocumentWireTest {
     assertEquals(wire, Json.encodeToString(document))
   }
 
-  @Test
-  fun `a slot parameter binding and its read round trip`() {
+  test("a slot parameter binding and its read round trip") {
     val node =
       ScreenNode(
         componentId = "layout/scaffold",
@@ -47,8 +46,7 @@ class ScreenDocumentWireTest {
     assertEquals(node, Json.decodeFromString(ScreenNode.serializer(), wire))
   }
 
-  @Test
-  fun `chain link member is additive and omitted at its default`() {
+  test("chain link member is additive and omitted at its default") {
     val legacy = """{"callableFqn":"example.padding","positional":[]}"""
     val decoded = Json.decodeFromString<ChainLink>(legacy)
     assertFalse(decoded.member)
@@ -69,8 +67,7 @@ class ScreenDocumentWireTest {
     assertEquals(member, Json.decodeFromString<ChainLink>(wire))
   }
 
-  @Test
-  fun `a slot item's body scope is additive and omitted while unattested`() {
+  test("a slot item's body scope is additive and omitted while unattested") {
     val legacy = """{"callable":"item","receiverScopeFqn":"$LIST_SCOPE"}"""
     val decoded = Json.decodeFromString<SlotItem>(legacy)
     assertNull(decoded.bodyScopeFqn)
@@ -82,8 +79,7 @@ class ScreenDocumentWireTest {
     assertEquals(attested, Json.decodeFromString<SlotItem>(wire))
   }
 
-  @Test
-  fun `the constructor and copy that predate the body scope still link and keep it`() {
+  test("the constructor and copy that predate the body scope still link and keep it") {
     // The four-argument forms a released consumer compiled against; they must not drop the field.
     val item = SlotItem("item", LIST_SCOPE)
     assertNull(item.bodyScopeFqn)
@@ -95,8 +91,7 @@ class ScreenDocumentWireTest {
     assertEquals(attested, attested.newBuilder().build())
   }
 
-  @Test
-  fun `the scope and local reads are built, and rebuild to themselves`() {
+  test("the scope and local reads are built, and rebuild to themselves") {
     val scope = ScreenValue.ScopeRead.Builder(ITEM_SCOPE).build()
     assertEquals(scope, scope.newBuilder().build())
     val local = ScreenValue.LocalRead.Builder("spec", "example.Spec").build()
@@ -105,8 +100,7 @@ class ScreenDocumentWireTest {
     assertEquals("example.Spec", renamed.typeFqn)
   }
 
-  @Test
-  fun `value discriminators retain the original generator package`() {
+  test("value discriminators retain the original generator package") {
     val values =
       linkedMapOf(
         "Text" to ScreenValue.Text("Hello"),
@@ -155,8 +149,9 @@ class ScreenDocumentWireTest {
     }
   }
 
-  @Test
-  fun `scoped screen structures and ordered actions round trip without implementation dependencies`() {
+  test(
+    "scoped screen structures and ordered actions round trip without implementation dependencies",
+  ) {
     val document =
       ScreenDocument(
         name = "Scoped",
@@ -223,9 +218,9 @@ class ScreenDocumentWireTest {
     assertTrue("ee.schimke.composeai.discovery.ScreenParameter.Callback" in wire)
     assertTrue("ee.schimke.composeai.discovery.ScreenAction.Set" in wire)
   }
-
-  private companion object {
-    const val LIST_SCOPE = "androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope"
-    const val ITEM_SCOPE = "androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope"
-  }
 }
+
+private const val LIST_SCOPE = "androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope"
+
+private const val ITEM_SCOPE =
+  "androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope"

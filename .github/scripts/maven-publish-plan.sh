@@ -249,7 +249,33 @@ def changed_aliases(tag):
         if key not in CATALOG_SECTIONS and before.get(key) != after.get(key):
             raise Unsure(f"catalog section [{key}] changed and is not understood")
     a, b = resolve_catalog(before), resolve_catalog(after)
-    return {k for k in set(a) | set(b) if a.get(k) != b.get(k)}, after
+    changed = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+    ignored = test_only_accessors(before, after) & changed
+    if ignored:
+        print(f"  test-only, not an input: {', '.join(sorted(ignored))}", file=sys.stderr)
+    return changed - ignored, after
+
+
+# What the tests are written with. None of it is on a published classpath or in a POM: the
+# TestBalloon compiler plugin leaves main compilations alone, though build-logic applies it to every
+# module with tests. Without this, each bump would publish every module.
+TEST_ONLY_GROUPS = re.compile(r"^(org\.junit(\.[a-z]+)?|de\.infix\.testBalloon)(:|$)")
+
+
+def test_only_accessors(*catalogs):
+    """The accessors that name a test framework in every one of `catalogs` that has them."""
+    verdicts = collections.defaultdict(list)
+    for cat in catalogs:
+        for section, prefix in (("libraries", "libs."), ("plugins", "libs.plugins.")):
+            for name, entry in cat.get(section, {}).items():
+                entry = {"id" if section == "plugins" else "module": entry} if isinstance(entry, str) else entry
+                named = entry.get("id") or entry.get("module") or entry.get("group") or ""
+                test_only = TEST_ONLY_GROUPS.match(named) is not None
+                verdicts[prefix + norm(name)].append(test_only)
+                version = entry.get("version")
+                if isinstance(version, dict) and "ref" in version:
+                    verdicts["libs.versions." + norm(version["ref"])].append(test_only)
+    return {accessor for accessor, seen in verdicts.items() if all(seen)}
 
 
 # Every way a script can name a catalog entry that is not a `libs.x.y` token. A literal lookup is

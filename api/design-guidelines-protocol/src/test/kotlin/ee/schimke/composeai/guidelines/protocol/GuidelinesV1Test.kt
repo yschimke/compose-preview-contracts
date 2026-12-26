@@ -1,6 +1,6 @@
 package ee.schimke.composeai.guidelines.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -14,31 +14,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
-class GuidelinesV1Test {
-  /** Unknown keys fail: a fixture decoding here has no field these types do not declare. */
-  private val strict = Json { ignoreUnknownKeys = false }
-
-  /** How compose-ui-builder encodes these shapes today (`GUIDELINE_JSON`). */
-  private val builderJson = Json {
-    ignoreUnknownKeys = true
-    explicitNulls = false
-  }
-
-  private fun resource(name: String): String =
-    checkNotNull(javaClass.getResource("/$name")) { name }.readText()
-
-  /** Decodes [text] strictly, then checks a re-encoding decodes to the same value. */
-  private fun <T> roundTrip(serializer: KSerializer<T>, text: String): T {
-    val decoded = strict.decodeFromString(serializer, text)
-    assertEquals(
-      decoded,
-      strict.decodeFromString(serializer, builderJson.encodeToString(serializer, decoded)),
-    )
-    return decoded
-  }
-
-  @Test
-  fun `a catalog's published guidelines file decodes field for field`() {
+val GuidelinesV1Test by testSuite {
+  test("a catalog's published guidelines file decodes field for field") {
     val guidelines =
       roundTrip(CatalogGuidelinesV1.serializer(), resource("catalog-guidelines-wear-m3.json"))
     assertEquals(CatalogGuidelinesV1.SCHEMA, guidelines.schema)
@@ -56,8 +33,7 @@ class GuidelinesV1Test {
     }
   }
 
-  @Test
-  fun `a request the preview server served decodes field for field`() {
+  test("a request the preview server served decodes field for field") {
     val request =
       roundTrip(GuidelineRequestV1.serializer(), resource("guidelines-request-server.json"))
     assertEquals(GuidelineRequestV1.SCHEMA, request.schema)
@@ -71,8 +47,7 @@ class GuidelinesV1Test {
     assertTrue(request.responseSchema.isNotEmpty())
   }
 
-  @Test
-  fun `a record the preview server stored decodes field for field`() {
+  test("a record the preview server stored decodes field for field") {
     val record =
       roundTrip(GuidelineRecordV1.serializer(), resource("guidelines-record-server.json"))
     assertEquals(GuidelineRecordV1.SCHEMA, record.schema)
@@ -81,8 +56,7 @@ class GuidelinesV1Test {
     assertTrue(record.ranBy != null && record.recordedAtEpochMillis != null)
   }
 
-  @Test
-  fun `the schema is always written, and a subject's absent preview id never is`() {
+  test("the schema is always written, and a subject's absent preview id never is") {
     val record =
       GuidelineRecordV1.Builder(
           revision = 3,
@@ -124,8 +98,7 @@ class GuidelinesV1Test {
     )
   }
 
-  @Test
-  fun `a request about a rendered preview carries its preview id`() {
+  test("a request about a rendered preview carries its preview id") {
     val request =
       GuidelineRequestV1.Builder(
           revision = 0,
@@ -142,8 +115,7 @@ class GuidelinesV1Test {
     assertEquals(request, roundTrip(GuidelineRequestV1.serializer(), text))
   }
 
-  @Test
-  fun `builders round-trip every type`() {
+  test("builders round-trip every type") {
     val rule =
       GuidelineRuleV1.Builder("id", GuidelineRuleV1.KIND_VISUAL, "warning", "g", "ok?", "https://x")
         .also {
@@ -183,8 +155,7 @@ class GuidelinesV1Test {
     assertEquals(verdict, verdict.newBuilder().build())
   }
 
-  @Test
-  fun `a catalog can include a pinned rule pack, and a flat file writes no includes`() {
+  test("a catalog can include a pinned rule pack, and a flat file writes no includes") {
     val text =
       """
       {"schema":"compose-ui-builder/catalog-guidelines/v1","catalog":"m3-catalog",
@@ -211,52 +182,33 @@ class GuidelinesV1Test {
     )
   }
 
-  @Test
-  fun `the published fixtures re-encode to the same JSON, with no batch field added`() {
+  for ((serializer, name) in
     listOf(
-        CatalogGuidelinesV1.serializer() to "catalog-guidelines-wear-m3.json",
-        GuidelineRequestV1.serializer() to "guidelines-request-server.json",
-        GuidelineRecordV1.serializer() to "guidelines-record-server.json",
+      CatalogGuidelinesV1.serializer() to "catalog-guidelines-wear-m3.json",
+      GuidelineRequestV1.serializer() to "guidelines-request-server.json",
+      GuidelineRecordV1.serializer() to "guidelines-record-server.json",
+    )) {
+    test("the published fixtures re-encode to the same JSON, with no batch field added: $name") {
+      @Suppress("UNCHECKED_CAST") val typed = serializer as KSerializer<Any>
+      val text = resource(name)
+      val decoded = strict.decodeFromString(typed, text)
+      // Every key the re-encoding writes is one the published file already had: none of the
+      // batch or evidence fields appears at its default. (The server's file also spells out a
+      // few defaults, `visualSkipped: 0`, which the compact encoding leaves out; that is not a
+      // difference in what the document says.)
+      assertNoNewKeys(
+        builderJson.parseToJsonElement(text),
+        builderJson.encodeToJsonElement(typed, decoded),
+        name,
       )
-      .forEach { (serializer, name) ->
-        @Suppress("UNCHECKED_CAST") val typed = serializer as KSerializer<Any>
-        val text = resource(name)
-        val decoded = strict.decodeFromString(typed, text)
-        // Every key the re-encoding writes is one the published file already had: none of the
-        // batch or evidence fields appears at its default. (The server's file also spells out a
-        // few defaults, `visualSkipped: 0`, which the compact encoding leaves out; that is not a
-        // difference in what the document says.)
-        assertNoNewKeys(
-          builderJson.parseToJsonElement(text),
-          builderJson.encodeToJsonElement(typed, decoded),
-          name,
-        )
-        assertEquals(
-          decoded,
-          strict.decodeFromString(typed, builderJson.encodeToString(typed, decoded)),
-        )
-      }
-  }
-
-  private fun assertNoNewKeys(published: JsonElement, encoded: JsonElement, path: String) {
-    when (encoded) {
-      is JsonObject -> {
-        val original = published as JsonObject
-        encoded.forEach { (key, value) ->
-          assertTrue(key in original, "$path.$key is new")
-          assertNoNewKeys(original.getValue(key), value, "$path.$key")
-        }
-      }
-      is JsonArray ->
-        encoded.forEachIndexed { index, value ->
-          assertNoNewKeys((published as JsonArray)[index], value, "$path[$index]")
-        }
-      else -> assertEquals(published, encoded, path)
+      assertEquals(
+        decoded,
+        strict.decodeFromString(typed, builderJson.encodeToString(typed, decoded)),
+      )
     }
   }
 
-  @Test
-  fun `one request judges three previews, and its record keeps a verdict per subject`() {
+  test("one request judges three previews, and its record keeps a verdict per subject") {
     val subjects =
       listOf("Home", "Settings", "Detail").mapIndexed { index, name ->
         GuidelineSubjectV1.Builder("com.example.${name}Preview", GuidelineSubjectV1.KIND_PREVIEW)
@@ -330,8 +282,7 @@ class GuidelinesV1Test {
     assertEquals(GuidelineRuleV1.SCOPE_SET, request.rules.asked[1].scope)
   }
 
-  @Test
-  fun `batch fields are never written at their defaults`() {
+  test("batch fields are never written at their defaults") {
     val withDefaults = Json { encodeDefaults = true }
     val rule = GuidelineRuleV1.Builder("r", "structure", "info", "g", "ok?", "https://x").build()
     val ruleJson = withDefaults.encodeToJsonElement(GuidelineRuleV1.serializer(), rule).jsonObject
@@ -358,8 +309,7 @@ class GuidelinesV1Test {
     assertEquals(subject, subject.newBuilder().build())
   }
 
-  @Test
-  fun `a follow-up round carries the evidence a verdict asked for`() {
+  test("a follow-up round carries the evidence a verdict asked for") {
     val subject = "com.example.HomePreview"
     val asked =
       GuidelineVerdictV1.Builder("wear.actions-labelled", GuidelineVerdictV1.NEEDS_EVIDENCE)
@@ -432,8 +382,7 @@ class GuidelinesV1Test {
     assertEquals(1.5, decoded.pictures.single().fontScale)
   }
 
-  @Test
-  fun `evidence fields are never written at their defaults`() {
+  test("evidence fields are never written at their defaults") {
     val withDefaults = Json { encodeDefaults = true }
     val request =
       GuidelineRequestV1.Builder(
@@ -469,8 +418,7 @@ class GuidelinesV1Test {
     assertEquals(need, need.newBuilder().build())
   }
 
-  @Test
-  fun `a record names the model that answered and how a router chose it`() {
+  test("a record names the model that answered and how a router chose it") {
     val record =
       GuidelineRecordV1.Builder(
           revision = 60,
@@ -515,8 +463,7 @@ class GuidelinesV1Test {
     }
   }
 
-  @Test
-  fun `a verdict can point at nodes and at a region of a picture`() {
+  test("a verdict can point at nodes and at a region of a picture") {
     val region =
       GuidelineRegionV1.Builder(x = 0.1, y = 0.2, width = 0.3, height = 0.25)
         .apply {
@@ -552,8 +499,7 @@ class GuidelinesV1Test {
     }
   }
 
-  @Test
-  fun `a verdict with no regions writes none`() {
+  test("a verdict with no regions writes none") {
     val verdict =
       GuidelineVerdictV1.Builder("wear.touch-target-48dp", GuidelineVerdictV1.PASS).build()
     val json = Json {
@@ -564,8 +510,7 @@ class GuidelinesV1Test {
     assertFalse("regions" in json, json.toString())
   }
 
-  @Test
-  fun `the batch and evidence types write no default under encodeDefaults`() {
+  test("the batch and evidence types write no default under encodeDefaults") {
     val withDefaults = Json { encodeDefaults = true }
     fun keys(element: JsonElement) = (element as JsonObject).keys
     assertEquals(
@@ -606,8 +551,7 @@ class GuidelinesV1Test {
     )
   }
 
-  @Test
-  fun `a region can name its picture by position`() {
+  test("a region can name its picture by position") {
     val region =
       GuidelineRegionV1.Builder(0.1, 0.2, 0.3, 0.4)
         .apply {
@@ -628,5 +572,44 @@ class GuidelinesV1Test {
       )
       .jsonObject
     assertFalse("pictureIndex" in unnamed, unnamed.toString())
+  }
+}
+
+/** Unknown keys fail: a fixture decoding here has no field these types do not declare. */
+private val strict = Json { ignoreUnknownKeys = false }
+
+/** How compose-ui-builder encodes these shapes today (`GUIDELINE_JSON`). */
+private val builderJson = Json {
+  ignoreUnknownKeys = true
+  explicitNulls = false
+}
+
+private fun resource(name: String): String =
+  checkNotNull(object {}.javaClass.getResource("/$name")) { name }.readText()
+
+/** Decodes [text] strictly, then checks a re-encoding decodes to the same value. */
+private fun <T> roundTrip(serializer: KSerializer<T>, text: String): T {
+  val decoded = strict.decodeFromString(serializer, text)
+  assertEquals(
+    decoded,
+    strict.decodeFromString(serializer, builderJson.encodeToString(serializer, decoded)),
+  )
+  return decoded
+}
+
+private fun assertNoNewKeys(published: JsonElement, encoded: JsonElement, path: String) {
+  when (encoded) {
+    is JsonObject -> {
+      val original = published as JsonObject
+      encoded.forEach { (key, value) ->
+        assertTrue(key in original, "$path.$key is new")
+        assertNoNewKeys(original.getValue(key), value, "$path.$key")
+      }
+    }
+    is JsonArray ->
+      encoded.forEachIndexed { index, value ->
+        assertNoNewKeys((published as JsonArray)[index], value, "$path[$index]")
+      }
+    else -> assertEquals(published, encoded, path)
   }
 }

@@ -1,17 +1,14 @@
 package ee.schimke.composeai.uibuilder.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class BrowserPreviewCapabilityV1Test {
-  private val json = Json { encodeDefaults = false }
-
-  @Test
-  fun `a catalog can request an exported document preview`() {
+val BrowserPreviewCapabilityV1Test by testSuite {
+  test("a catalog can request an exported document preview") {
     val catalog =
       catalog()
         .newBuilder()
@@ -35,15 +32,13 @@ class BrowserPreviewCapabilityV1Test {
     assertEquals(ExportFormatV1.RC, decoded.browserPreview?.format)
   }
 
-  @Test
-  fun `an older catalog keeps the canvas preview`() {
+  test("an older catalog keeps the canvas preview") {
     val encoded = json.encodeToString(CatalogCapabilityV1.serializer(), catalog())
 
     assertNull(json.decodeFromString(CatalogCapabilityV1.serializer(), encoded).browserPreview)
   }
 
-  @Test
-  fun `a catalog can declare its versioned Compose source adapter`() {
+  test("a catalog can declare its versioned Compose source adapter") {
     val catalog =
       catalog()
         .newBuilder()
@@ -59,21 +54,23 @@ class BrowserPreviewCapabilityV1Test {
     assertEquals("compose-material3", decoded.composeSourceExport?.adapter)
     assertEquals(1, decoded.composeSourceExport?.version)
   }
-
-  private fun catalog(): CatalogCapabilityV1 =
-    CatalogCapabilityV1.Builder(
-        schema = "compose-ui-builder-capability/v1",
-        benchmark =
-          CatalogBenchmarkV1.Builder(
-              id = "fixture",
-              sourceRevision = "source",
-              catalogSystemId = "fixture",
-              catalogRevision = "revision",
-              nativeRuntimeId = "runtime",
-            )
-            .build(),
-        components = emptyList(),
-      )
-      .also { it.statusSemantics = JsonObject(mapOf("platform" to JsonPrimitive("fixture"))) }
-      .build()
 }
+
+private val json = Json { encodeDefaults = false }
+
+private fun catalog(): CatalogCapabilityV1 =
+  CatalogCapabilityV1.Builder(
+      schema = "compose-ui-builder-capability/v1",
+      benchmark =
+        CatalogBenchmarkV1.Builder(
+            id = "fixture",
+            sourceRevision = "source",
+            catalogSystemId = "fixture",
+            catalogRevision = "revision",
+            nativeRuntimeId = "runtime",
+          )
+          .build(),
+      components = emptyList(),
+    )
+    .also { it.statusSemantics = JsonObject(mapOf("platform" to JsonPrimitive("fixture"))) }
+    .build()
