@@ -1,6 +1,6 @@
 package ee.schimke.composeai.daemon.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
@@ -12,94 +12,8 @@ import kotlinx.serialization.json.jsonObject
  * [parse][DaemonLaunchDescriptor.parse] it. These pin the file the plugin writes today, so the
  * writer moving onto this type cannot change what is on disk.
  */
-class DaemonLaunchDescriptorTest {
-
-  /**
-   * A schema-v2 descriptor exactly as `DaemonLaunchBuilder.json` (pretty-printed, `encodeDefaults`,
-   * `explicitNulls`) wrote it while the writer still declared its own `DaemonClasspathDescriptor`.
-   */
-  private val pluginWrittenV2 =
-    """
-    {
-        "schemaVersion": 2,
-        "modulePath": ":samples:android",
-        "variant": "debug",
-        "enabled": true,
-        "mainClass": "ee.schimke.composeai.daemon.DaemonMain",
-        "javaLauncher": null,
-        "classpath": [
-            "/r/daemon.jar",
-            "/r/app.jar"
-        ],
-        "jvmArgs": [
-            "-Xmx2g",
-            "--add-opens=java.base/java.lang=ALL-UNNAMED"
-        ],
-        "systemProperties": {
-            "composeai.daemon.protocolVersion": "1",
-            "composeai.daemon.modulePath": ":samples:android"
-        },
-        "workingDirectory": "/w/samples/android",
-        "manifestPath": "/w/samples/android/build/compose-previews/previews.json",
-        "btaCompile": {
-            "implClasspath": [
-                "/k/kotlin-build-tools-impl.jar"
-            ],
-            "compileClasspath": [
-                "/c/compose-runtime.jar"
-            ],
-            "compilerPlugins": [
-                "/k/kotlin-compose-compiler-plugin-embeddable.jar"
-            ],
-            "outputDir": "/w/samples/android/build/classes",
-            "moduleName": "android_debug",
-            "icWorkingDir": "/w/samples/android/build/compose-previews/daemon-state/bta-ic",
-            "ineligibilityReason": null
-        }
-    }
-    """
-      .trimIndent()
-
-  /** The writer's canonical encoder settings, as `daemon-launch-builder` declares them. */
-  private val writerJson = Json {
-    prettyPrint = true
-    encodeDefaults = true
-    explicitNulls = true
-  }
-
-  private fun expected(): DaemonLaunchDescriptor =
-    DaemonLaunchDescriptor.Builder(
-        schemaVersion = DaemonLaunchDescriptor.SCHEMA_VERSION,
-        modulePath = ":samples:android",
-        variant = "debug",
-        enabled = true,
-        mainClass = "ee.schimke.composeai.daemon.DaemonMain",
-        classpath = listOf("/r/daemon.jar", "/r/app.jar"),
-        jvmArgs = listOf("-Xmx2g", "--add-opens=java.base/java.lang=ALL-UNNAMED"),
-        systemProperties =
-          linkedMapOf(
-            "composeai.daemon.protocolVersion" to "1",
-            "composeai.daemon.modulePath" to ":samples:android",
-          ),
-        workingDirectory = "/w/samples/android",
-        manifestPath = "/w/samples/android/build/compose-previews/previews.json",
-      )
-      .also {
-        it.btaCompile =
-          BtaCompileConfig.Builder(
-              implClasspath = listOf("/k/kotlin-build-tools-impl.jar"),
-              compileClasspath = listOf("/c/compose-runtime.jar"),
-              compilerPlugins = listOf("/k/kotlin-compose-compiler-plugin-embeddable.jar"),
-              outputDir = "/w/samples/android/build/classes",
-              moduleName = "android_debug",
-              icWorkingDir = "/w/samples/android/build/compose-previews/daemon-state/bta-ic",
-            )
-            .build()
-      }
-      .build()
-
-  @Test
-  fun `parses a plugin-written v2 descriptor including its btaCompile block`() {
+val DaemonLaunchDescriptorTest by testSuite {
+  test("parses a plugin-written v2 descriptor including its btaCompile block") {
     val parsed = DaemonLaunchDescriptor.parse(pluginWrittenV2)
     assertEquals(expected(), parsed)
     assertEquals("android_debug", parsed.btaCompile?.moduleName)
@@ -108,8 +22,7 @@ class DaemonLaunchDescriptorTest {
     assertNull(parsed.hardTtlSeconds)
   }
 
-  @Test
-  fun `the writer's encoding keeps every key the plugin wrote, with the same values`() {
+  test("the writer's encoding keeps every key the plugin wrote, with the same values") {
     val written = writerJson.parseToJsonElement(pluginWrittenV2).jsonObject
     val reencoded =
       writerJson
@@ -135,14 +48,12 @@ class DaemonLaunchDescriptorTest {
     )
   }
 
-  @Test
-  fun `a descriptor without btaCompile parses to null`() {
+  test("a descriptor without btaCompile parses to null") {
     val withoutBta = pluginWrittenV2.substringBefore(",\n    \"btaCompile\"") + "\n}"
     assertNull(DaemonLaunchDescriptor.parse(withoutBta).btaCompile)
   }
 
-  @Test
-  fun `newBuilder carries btaCompile and its ineligibility reason`() {
+  test("newBuilder carries btaCompile and its ineligibility reason") {
     val bta =
       BtaCompileConfig.Builder(
           implClasspath = listOf("a.jar"),
@@ -162,8 +73,7 @@ class DaemonLaunchDescriptorTest {
     assertEquals(bta, descriptor.withSandboxCount(4).btaCompile)
   }
 
-  @Test
-  fun `btaCompile jvmTarget round-trips through json and newBuilder and defaults to null`() {
+  test("btaCompile jvmTarget round-trips through json and newBuilder and defaults to null") {
     assertNull(DaemonLaunchDescriptor.parse(pluginWrittenV2).btaCompile?.jvmTarget)
 
     val bta =
@@ -190,8 +100,7 @@ class DaemonLaunchDescriptorTest {
     assertEquals(false, "jvmTarget" in withoutTarget, withoutTarget)
   }
 
-  @Test
-  fun `parses a sourceWatch block, and a descriptor without one parses to null`() {
+  test("parses a sourceWatch block, and a descriptor without one parses to null") {
     assertNull(DaemonLaunchDescriptor.parse(pluginWrittenV2).sourceWatch)
 
     val withWatch =
@@ -210,8 +119,7 @@ class DaemonLaunchDescriptorTest {
     assertEquals(listOf("/w/samples/android/build.gradle.kts"), watch?.buildFiles)
   }
 
-  @Test
-  fun `newBuilder carries sourceWatch`() {
+  test("newBuilder carries sourceWatch") {
     val watch =
       SourceWatch.Builder()
         .also {
@@ -225,3 +133,87 @@ class DaemonLaunchDescriptorTest {
     assertEquals(watch, descriptor.withSandboxCount(4).sourceWatch)
   }
 }
+
+/**
+ * A schema-v2 descriptor exactly as `DaemonLaunchBuilder.json` (pretty-printed, `encodeDefaults`,
+ * `explicitNulls`) wrote it while the writer still declared its own `DaemonClasspathDescriptor`.
+ */
+private val pluginWrittenV2 =
+  """
+  {
+      "schemaVersion": 2,
+      "modulePath": ":samples:android",
+      "variant": "debug",
+      "enabled": true,
+      "mainClass": "ee.schimke.composeai.daemon.DaemonMain",
+      "javaLauncher": null,
+      "classpath": [
+          "/r/daemon.jar",
+          "/r/app.jar"
+      ],
+      "jvmArgs": [
+          "-Xmx2g",
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+      ],
+      "systemProperties": {
+          "composeai.daemon.protocolVersion": "1",
+          "composeai.daemon.modulePath": ":samples:android"
+      },
+      "workingDirectory": "/w/samples/android",
+      "manifestPath": "/w/samples/android/build/compose-previews/previews.json",
+      "btaCompile": {
+          "implClasspath": [
+              "/k/kotlin-build-tools-impl.jar"
+          ],
+          "compileClasspath": [
+              "/c/compose-runtime.jar"
+          ],
+          "compilerPlugins": [
+              "/k/kotlin-compose-compiler-plugin-embeddable.jar"
+          ],
+          "outputDir": "/w/samples/android/build/classes",
+          "moduleName": "android_debug",
+          "icWorkingDir": "/w/samples/android/build/compose-previews/daemon-state/bta-ic",
+          "ineligibilityReason": null
+      }
+  }
+  """
+    .trimIndent()
+
+/** The writer's canonical encoder settings, as `daemon-launch-builder` declares them. */
+private val writerJson = Json {
+  prettyPrint = true
+  encodeDefaults = true
+  explicitNulls = true
+}
+
+private fun expected(): DaemonLaunchDescriptor =
+  DaemonLaunchDescriptor.Builder(
+      schemaVersion = DaemonLaunchDescriptor.SCHEMA_VERSION,
+      modulePath = ":samples:android",
+      variant = "debug",
+      enabled = true,
+      mainClass = "ee.schimke.composeai.daemon.DaemonMain",
+      classpath = listOf("/r/daemon.jar", "/r/app.jar"),
+      jvmArgs = listOf("-Xmx2g", "--add-opens=java.base/java.lang=ALL-UNNAMED"),
+      systemProperties =
+        linkedMapOf(
+          "composeai.daemon.protocolVersion" to "1",
+          "composeai.daemon.modulePath" to ":samples:android",
+        ),
+      workingDirectory = "/w/samples/android",
+      manifestPath = "/w/samples/android/build/compose-previews/previews.json",
+    )
+    .also {
+      it.btaCompile =
+        BtaCompileConfig.Builder(
+            implClasspath = listOf("/k/kotlin-build-tools-impl.jar"),
+            compileClasspath = listOf("/c/compose-runtime.jar"),
+            compilerPlugins = listOf("/k/kotlin-compose-compiler-plugin-embeddable.jar"),
+            outputDir = "/w/samples/android/build/classes",
+            moduleName = "android_debug",
+            icWorkingDir = "/w/samples/android/build/compose-previews/daemon-state/bta-ic",
+          )
+          .build()
+    }
+    .build()

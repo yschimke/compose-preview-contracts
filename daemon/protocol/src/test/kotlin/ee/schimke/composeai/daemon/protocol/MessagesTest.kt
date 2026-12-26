@@ -1,9 +1,9 @@
 package ee.schimke.composeai.daemon.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
+import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
-import org.junit.Test
 
 /**
  * Round-trips each protocol message through kotlinx.serialization and asserts structural equality
@@ -20,49 +20,49 @@ import org.junit.Test
  * Comparison is done at the [JsonElement] level (not raw text) so whitespace, key ordering, and
  * trailing-newline differences in the fixtures don't make the test brittle.
  */
-class MessagesTest {
-
-  private val json = Json {
-    ignoreUnknownKeys = false
-    encodeDefaults = false
+val MessagesTest by testSuite {
+  test("round trip initialize params") {
+    roundTrip<InitializeParams>("client-initialize.json")
   }
 
-  @Test fun roundTripInitializeParams() = roundTrip<InitializeParams>("client-initialize.json")
-
-  @Test
-  fun roundTripInitializeResult() = roundTrip<InitializeResult>("daemon-initializeResult.json")
+  test("round trip initialize result") {
+    roundTrip<InitializeResult>("daemon-initializeResult.json")
+  }
 
   // compose-ai-tools#6114 — an `initialize` answered before the host is ready.
-  @Test
-  fun roundTripInitializeParamsWithBootProgress() =
+  test("round trip initialize params with boot progress") {
     roundTrip<InitializeParams>("client-initialize-bootProgress.json")
+  }
 
-  @Test
-  fun roundTripInitializeResultBooting() =
+  test("round trip initialize result booting") {
     roundTrip<InitializeResult>("daemon-initializeResult-booting.json")
+  }
 
-  @Test fun roundTripBootProgress() = roundTrip<BootProgressParams>("daemon-bootProgress.json")
+  test("round trip boot progress") {
+    roundTrip<BootProgressParams>("daemon-bootProgress.json")
+  }
 
-  @Test
-  fun roundTripBootProgressReady() = roundTrip<BootProgressParams>("daemon-bootProgress-ready.json")
+  test("round trip boot progress ready") {
+    roundTrip<BootProgressParams>("daemon-bootProgress-ready.json")
+  }
 
-  @Test
-  fun roundTripBootProgressFailed() =
+  test("round trip boot progress failed") {
     roundTrip<BootProgressParams>("daemon-bootProgress-failed.json")
+  }
 
-  @Test
-  fun roundTripCompileWarmUpResult() =
+  test("round trip compile warm up result") {
     roundTrip<CompileWarmUpResult>("daemon-compileWarmUpResult.json")
+  }
 
-  @Test
-  fun roundTripCompileWarmUpResultUnavailable() =
+  test("round trip compile warm up result unavailable") {
     roundTrip<CompileWarmUpResult>("daemon-compileWarmUpResult-unavailable.json")
+  }
 
-  @Test
-  fun roundTripCompileWarmUpParams() = roundTrip<CompileWarmUpParams>("client-compileWarmUp.json")
+  test("round trip compile warm up params") {
+    roundTrip<CompileWarmUpParams>("client-compileWarmUp.json")
+  }
 
-  @Test
-  fun compileWarmUpParamsBuildsAndDecodesFromEmpty() {
+  test("compile warm up params builds and decodes from empty") {
     val built = CompileWarmUpParams.Builder().also { it.sources = listOf("/m/A.kt") }.build()
     assertEquals(built, built.newBuilder().build())
     assertEquals(
@@ -71,8 +71,7 @@ class MessagesTest {
     )
   }
 
-  @Test
-  fun compileWarmUpResultBuildsAndDecodesFromReadyAlone() {
+  test("compile warm up result builds and decodes from ready alone") {
     val built =
       CompileWarmUpResult.Builder(ready = false).also { it.message = "not configured" }.build()
     assertEquals(built, built.newBuilder().build())
@@ -83,8 +82,7 @@ class MessagesTest {
     assertEquals("compileWarmUp", CompileWarmUpResult.METHOD)
   }
 
-  @Test
-  fun bootProgressOptInIsAbsentFromTheWireUnlessSet() {
+  test("boot progress opt in is absent from the wire unless set") {
     // A client that does not opt in must send exactly the pre-#6114 shape, and a daemon that is
     // already up must answer with exactly the pre-#6114 shape, even under an encoder that writes
     // defaults.
@@ -100,8 +98,7 @@ class MessagesTest {
     )
   }
 
-  @Test
-  fun bootProgressDecodesAPhaseNoReleaseNames() {
+  test("boot progress decodes a phase no release names") {
     // An unknown phase from a newer daemon decodes rather than failing the notification.
     val future =
       json.decodeFromString(
@@ -112,8 +109,7 @@ class MessagesTest {
     assertEquals(null, future.slot)
   }
 
-  @Test
-  fun preBootProgressConstructorsAndCopyStillLink() {
+  test("pre boot progress constructors and copy still link") {
     val caps = ClientCapabilities(visibility = true, metrics = true)
     assertEquals(false, caps.bootProgress)
     val opted = caps.newBuilder().also { it.bootProgress = true }.build()
@@ -124,53 +120,68 @@ class MessagesTest {
     assertEquals(true, booting.copy(pid = 1).booting)
   }
 
-  @Test fun roundTripSetVisibleParams() = roundTrip<SetVisibleParams>("client-setVisible.json")
+  test("round trip set visible params") {
+    roundTrip<SetVisibleParams>("client-setVisible.json")
+  }
 
-  @Test fun roundTripSetFocusParams() = roundTrip<SetFocusParams>("client-setFocus.json")
+  test("round trip set focus params") {
+    roundTrip<SetFocusParams>("client-setFocus.json")
+  }
 
-  @Test fun roundTripFileChangedParams() = roundTrip<FileChangedParams>("client-fileChanged.json")
+  test("round trip file changed params") {
+    roundTrip<FileChangedParams>("client-fileChanged.json")
+  }
 
-  @Test fun roundTripRenderNowParams() = roundTrip<RenderNowParams>("client-renderNow.json")
+  test("round trip render now params") {
+    roundTrip<RenderNowParams>("client-renderNow.json")
+  }
 
-  @Test
-  fun roundTripRenderNowParamsWithOverrides() =
+  test("round trip render now params with overrides") {
     roundTrip<RenderNowParams>("client-renderNow-overrides.json")
+  }
 
-  @Test fun roundTripRenderNowResult() = roundTrip<RenderNowResult>("daemon-renderNowResult.json")
+  test("round trip render now result") {
+    roundTrip<RenderNowResult>("daemon-renderNowResult.json")
+  }
 
   // Issue #3749 — `preview/rows`, the `@PreviewParameter` row enumeration surface.
-  @Test fun roundTripPreviewRowsParams() = roundTrip<PreviewRowsParams>("client-previewRows.json")
+  test("round trip preview rows params") {
+    roundTrip<PreviewRowsParams>("client-previewRows.json")
+  }
 
-  @Test
-  fun roundTripPreviewRowsResult() = roundTrip<PreviewRowsResult>("daemon-previewRowsResult.json")
+  test("round trip preview rows result") {
+    roundTrip<PreviewRowsResult>("daemon-previewRowsResult.json")
+  }
 
-  @Test
-  fun roundTripDiscoveryUpdatedParams() =
+  test("round trip discovery updated params") {
     roundTrip<DiscoveryUpdatedParams>("daemon-discoveryUpdated.json")
+  }
 
-  @Test
-  fun roundTripRenderStartedParams() = roundTrip<RenderStartedParams>("daemon-renderStarted.json")
+  test("round trip render started params") {
+    roundTrip<RenderStartedParams>("daemon-renderStarted.json")
+  }
 
-  @Test
-  fun roundTripRenderFinishedParams() =
+  test("round trip render finished params") {
     roundTrip<RenderFinishedParams>("daemon-renderFinished.json")
+  }
 
-  @Test
-  fun roundTripRenderFailedParams() = roundTrip<RenderFailedParams>("daemon-renderFailed.json")
+  test("round trip render failed params") {
+    roundTrip<RenderFailedParams>("daemon-renderFailed.json")
+  }
 
-  @Test
-  fun roundTripClasspathDirtyParams() =
+  test("round trip classpath dirty params") {
     roundTrip<ClasspathDirtyParams>("daemon-classpathDirty.json")
+  }
 
-  @Test
-  fun roundTripSandboxRecycleParams() =
+  test("round trip sandbox recycle params") {
     roundTrip<SandboxRecycleParams>("daemon-sandboxRecycle.json")
+  }
 
-  @Test
-  fun roundTripDaemonWarmingParams() = roundTrip<DaemonWarmingParams>("daemon-daemonWarming.json")
+  test("round trip daemon warming params") {
+    roundTrip<DaemonWarmingParams>("daemon-daemonWarming.json")
+  }
 
-  @Test
-  fun roundTripDaemonReadyParams() {
+  test("round trip daemon ready params") {
     // Empty-object payload — read raw, decode, re-encode, compare.
     val text = fixture("daemon-daemonReady.json")
     val parsed = json.decodeFromString(DaemonReadyParams.serializer(), text)
@@ -178,47 +189,57 @@ class MessagesTest {
     assertEquals(json.parseToJsonElement(text), json.parseToJsonElement(reEncoded))
   }
 
-  @Test fun roundTripLogParams() = roundTrip<LogParams>("daemon-log.json")
+  test("round trip log params") {
+    roundTrip<LogParams>("daemon-log.json")
+  }
 
   // D1 — data product fixtures. See docs/daemon/DATA-PRODUCTS.md § "Wire surface".
+  test("round trip data fetch params") {
+    roundTrip<DataFetchParams>("client-dataFetch.json")
+  }
 
-  @Test fun roundTripDataFetchParams() = roundTrip<DataFetchParams>("client-dataFetch.json")
+  test("round trip data fetch result") {
+    roundTrip<DataFetchResult>("daemon-dataFetchResult.json")
+  }
 
-  @Test fun roundTripDataFetchResult() = roundTrip<DataFetchResult>("daemon-dataFetchResult.json")
+  test("round trip data subscribe params") {
+    roundTrip<DataSubscribeParams>("client-dataSubscribe.json")
+  }
 
-  @Test
-  fun roundTripDataSubscribeParams() = roundTrip<DataSubscribeParams>("client-dataSubscribe.json")
-
-  @Test
-  fun roundTripDataSubscribeParamsWithParams() =
+  test("round trip data subscribe params with params") {
     roundTrip<DataSubscribeParams>("client-dataSubscribe-withParams.json")
+  }
 
-  @Test
-  fun roundTripDataSubscribeResult() =
+  test("round trip data subscribe result") {
     roundTrip<DataSubscribeResult>("daemon-dataSubscribeResult.json")
+  }
 
-  @Test
-  fun roundTripRenderFinishedParamsWithDataProducts() =
+  test("round trip render finished params with data products") {
     roundTrip<RenderFinishedParams>("daemon-renderFinished-withDataProducts.json")
+  }
 
-  @Test
-  fun roundTripRenderFinishedParamsWithRecomposition() =
+  test("round trip render finished params with recomposition") {
     roundTrip<RenderFinishedParams>("daemon-renderFinished-withRecomposition.json")
+  }
 
   // compose-preview-server#1181 — the per-render work trace.
-  @Test
-  fun roundTripRenderFinishedParamsWithWorkTrace() =
+  test("round trip render finished params with work trace") {
     roundTrip<RenderFinishedParams>("daemon-renderFinished-withWorkTrace.json")
+  }
 
-  @Test fun roundTripJsonRpcRequest() = roundTrip<JsonRpcRequest>("envelope-request.json")
+  test("round trip json rpc request") {
+    roundTrip<JsonRpcRequest>("envelope-request.json")
+  }
 
-  @Test fun roundTripJsonRpcResponse() = roundTrip<JsonRpcResponse>("envelope-response.json")
+  test("round trip json rpc response") {
+    roundTrip<JsonRpcResponse>("envelope-response.json")
+  }
 
-  @Test
-  fun roundTripJsonRpcNotification() = roundTrip<JsonRpcNotification>("envelope-notification.json")
+  test("round trip json rpc notification") {
+    roundTrip<JsonRpcNotification>("envelope-notification.json")
+  }
 
-  @Test
-  fun roundTripJsonRpcErrorResponse() {
+  test("round trip json rpc error response") {
     val text = fixture("envelope-errorResponse.json")
     val parsed = json.decodeFromString(JsonRpcResponse.serializer(), text)
     val reEncoded = json.encodeToString(JsonRpcResponse.serializer(), parsed)
@@ -230,8 +251,7 @@ class MessagesTest {
    * [docs/daemon/protocol-fixtures/README.md]. This catches a "we added a new message but forgot
    * the fixture" regression in PR review.
    */
-  @Test
-  fun fixtureInventoryMatchesExpected() {
+  test("fixture inventory matches expected") {
     val present = fixturesDir().list()?.filter { it.endsWith(".json") }?.toSet().orEmpty()
     val expected =
       setOf(
@@ -278,13 +298,11 @@ class MessagesTest {
         "daemon-renderFinished-withWorkTrace.json",
       )
     val missing = expected - present
-    assertEquals("missing protocol fixtures: $missing", emptySet<String>(), missing)
+    assertEquals(emptySet<String>(), missing, "missing protocol fixtures: $missing")
   }
 
   // -- RenderErrorKind tolerant decode (issue #1789 / VERSIONING.md § 4.1) ----
-
-  @Test
-  fun renderErrorKindDecodesFineGrainedDiscriminants() {
+  test("render error kind decodes fine grained discriminants") {
     val params =
       json.decodeFromString(
         RenderFailedParams.serializer(),
@@ -305,8 +323,7 @@ class MessagesTest {
     )
   }
 
-  @Test
-  fun renderErrorKindToleratesAnUnknownFutureValue() {
+  test("render error kind tolerates an unknown future value") {
     // A newer daemon emits a kind this client predates — it must decode to UNKNOWN, not throw.
     val params =
       json.decodeFromString(
@@ -315,32 +332,36 @@ class MessagesTest {
       )
     assertEquals(RenderErrorKind.UNKNOWN, params.error.kind)
   }
+}
 
-  // -- helpers ----------------------------------------------------------------
+private val json = Json {
+  ignoreUnknownKeys = false
+  encodeDefaults = false
+}
 
-  private inline fun <reified T : Any> roundTrip(fixtureName: String) {
-    val text = fixture(fixtureName)
-    val serializer = kotlinx.serialization.serializer<T>()
-    val parsed = json.decodeFromString(serializer, text)
-    val reEncoded = json.encodeToString(serializer, parsed)
-    val originalTree = json.parseToJsonElement(text)
-    val reEncodedTree = json.parseToJsonElement(reEncoded)
-    assertEquals("round-trip mismatch for $fixtureName", originalTree, reEncodedTree)
+// -- helpers ----------------------------------------------------------------
+private inline fun <reified T : Any> roundTrip(fixtureName: String) {
+  val text = fixture(fixtureName)
+  val serializer = kotlinx.serialization.serializer<T>()
+  val parsed = json.decodeFromString(serializer, text)
+  val reEncoded = json.encodeToString(serializer, parsed)
+  val originalTree = json.parseToJsonElement(text)
+  val reEncodedTree = json.parseToJsonElement(reEncoded)
+  assertEquals(originalTree, reEncodedTree, "round-trip mismatch for $fixtureName")
+}
+
+private fun fixture(name: String): String = File(fixturesDir(), name).readText()
+
+private fun fixturesDir(): File {
+  // Walk up from the working directory until we find docs/daemon/
+  // protocol-fixtures. Robolectric tests get a per-test cwd that is the
+  // module's project dir, so a relative path of "../docs/..." works in
+  // both Gradle and IDE runs.
+  var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+  while (dir != null) {
+    val candidate = File(dir, "docs/daemon/protocol-fixtures")
+    if (candidate.isDirectory) return candidate
+    dir = dir.parentFile
   }
-
-  private fun fixture(name: String): String = File(fixturesDir(), name).readText()
-
-  private fun fixturesDir(): File {
-    // Walk up from the working directory until we find docs/daemon/
-    // protocol-fixtures. Robolectric tests get a per-test cwd that is the
-    // module's project dir, so a relative path of "../docs/..." works in
-    // both Gradle and IDE runs.
-    var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
-    while (dir != null) {
-      val candidate = File(dir, "docs/daemon/protocol-fixtures")
-      if (candidate.isDirectory) return candidate
-      dir = dir.parentFile
-    }
-    error("could not locate docs/daemon/protocol-fixtures from ${System.getProperty("user.dir")}")
-  }
+  error("could not locate docs/daemon/protocol-fixtures from ${System.getProperty("user.dir")}")
 }

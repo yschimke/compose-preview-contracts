@@ -19,6 +19,7 @@ plugins {
   id("composeai.base-conventions")
   id("composeai.maven-publishing")
   alias(libs.plugins.kotlin.jvm)
+  id("composeai.testballoon-conventions")
 }
 
 dependencies {
@@ -26,7 +27,6 @@ dependencies {
   // module's compile ABI — `api`, not `implementation`.
   api(project(":daemon-protocol"))
 
-  testImplementation(libs.junit)
   testImplementation(kotlin("test"))
 }
 

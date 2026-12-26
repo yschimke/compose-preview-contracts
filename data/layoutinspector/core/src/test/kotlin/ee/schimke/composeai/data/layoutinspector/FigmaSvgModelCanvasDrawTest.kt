@@ -1,10 +1,10 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Covers the hybrid **Canvas-draw background** path: a *leaf* node that paints via an imperative
@@ -15,33 +15,10 @@ import org.junit.Test
  * its background would be cropped from the composited frame — baking in the descendants' pixels —
  * so re-drawing the editable children over it would double-render them.
  */
-class FigmaSvgModelCanvasDrawTest {
-
-  private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
-
-  /**
-   * A bare `Spacer` (padded box) whose progress bar is painted by a `drawBehind` on a sub-region.
-   */
-  private fun canvasNode() =
-    LayoutInspectorNode(
-      nodeId = "spacer-1",
-      component = "Spacer",
-      bounds = bounds(0, 0, 100, 40),
-      size = LayoutInspectorSize(100, 40),
-      modifiers =
-        listOf(LayoutInspectorModifier(name = "drawBehind", bounds = bounds(8, 18, 92, 22))),
-    )
-
-  private fun model(node: LayoutInspectorNode, captureCanvasDraws: Boolean) =
-    FigmaSvgModel.from(
-      layout = LayoutInspectorPayload(node),
-      captureCanvasDraws = captureCanvasDraws,
-    )
-
-  @Test
-  fun leafCanvasDrawNodeCarriesABackgroundCroppedToTheDrawnRegion() {
+val FigmaSvgModelCanvasDrawTest by testSuite {
+  test("leaf canvas draw node carries a background cropped to the drawn region") {
     val m = model(canvasNode(), captureCanvasDraws = true)
-    assertEquals("one raster target for the drawn bar", 1, m.rasterTargets.size)
+    assertEquals(1, m.rasterTargets.size, "one raster target for the drawn bar")
     val target = m.rasterTargets.single()
     // Cropped to the draw modifier's bounds (the bar), not the padded Spacer box.
     assertEquals(8, target.left)
@@ -49,17 +26,16 @@ class FigmaSvgModelCanvasDrawTest {
     assertEquals(92, target.right)
     assertEquals(22, target.bottom)
     // The node stays a vector layer; the drawn pixels ride on `background`, not as an opaque leaf.
-    assertNull("not an opaque-leaf <image>", m.root.raster)
+    assertNull(m.root.raster, "not an opaque-leaf <image>")
     val bg = m.root.background
-    assertNotNull("the drawn region is carried as a background <image>", bg)
+    assertNotNull(bg, "the drawn region is carried as a background <image>")
     assertEquals(8, bg!!.left)
     assertEquals(18, bg.top)
     assertEquals(92, bg.right)
     assertEquals(22, bg.bottom)
   }
 
-  @Test
-  fun delegatedDrawNodeWithoutAnInspectableDrawLambdaStillUsesAFrameCrop() {
+  test("delegated draw node without an inspectable draw lambda still uses a frame crop") {
     // A custom Modifier.NodeElement can delegate to CacheDrawModifierNode without exposing an
     // inspectable `drawWithCache` element. The live node-chain capability is then the only evidence
     // that this otherwise-empty Spacer paints (Material 3's wavy progress indicators).
@@ -74,17 +50,16 @@ class FigmaSvgModelCanvasDrawTest {
 
     val m = model(node, captureCanvasDraws = true)
 
-    assertEquals("one full-node raster target", 1, m.rasterTargets.size)
+    assertEquals(1, m.rasterTargets.size, "one full-node raster target")
     val target = m.rasterTargets.single()
     assertEquals(3, target.left)
     assertEquals(5, target.top)
     assertEquals(103, target.right)
     assertEquals(45, target.bottom)
-    assertNotNull("the delegated draw survives as a background image", m.root.background)
+    assertNotNull(m.root.background, "the delegated draw survives as a background image")
   }
 
-  @Test
-  fun aDelegatedDrawIsNotSuppressedByATokenThatPaintsNothing() {
+  test("a delegated draw is not suppressed by a token that paints nothing") {
     // A token that exists is not a token that paints. A fully transparent border (a `Switch`
     // on-track carries `borderColor` at alpha 0) is dropped when the stroke is built, so counting
     // its presence as "this node has content" leaves the node with no stroke AND no raster — an
@@ -101,12 +76,11 @@ class FigmaSvgModelCanvasDrawTest {
 
     val m = model(node, captureCanvasDraws = true)
 
-    assertEquals("the invisible border must not suppress the raster", 1, m.rasterTargets.size)
-    assertNotNull("the delegated draw survives as a background image", m.root.background)
+    assertEquals(1, m.rasterTargets.size, "the invisible border must not suppress the raster")
+    assertNotNull(m.root.background, "the delegated draw survives as a background image")
   }
 
-  @Test
-  fun aDelegatedDrawIsNotSuppressedByAFullyTransparentGradient() {
+  test("a delegated draw is not suppressed by a fully transparent gradient") {
     // Same rule, applied to gradients: a gradient whose every stop is transparent paints exactly as
     // much as no gradient at all, so it must not stand in for the delegated pixels either.
     val node =
@@ -124,12 +98,11 @@ class FigmaSvgModelCanvasDrawTest {
 
     val m = model(node, captureCanvasDraws = true)
 
-    assertEquals("the invisible gradient must not suppress the raster", 1, m.rasterTargets.size)
-    assertNotNull("the delegated draw survives as a background image", m.root.background)
+    assertEquals(1, m.rasterTargets.size, "the invisible gradient must not suppress the raster")
+    assertNotNull(m.root.background, "the delegated draw survives as a background image")
   }
 
-  @Test
-  fun aVisibleTokenStillKeepsTheNodeVector() {
+  test("a visible token still keeps the node vector") {
     // The other side of the same line: a border that does paint is content the vector model can
     // represent, so the node stays a vector layer and nothing is cropped from the frame.
     val node =
@@ -144,30 +117,27 @@ class FigmaSvgModelCanvasDrawTest {
 
     val m = model(node, captureCanvasDraws = true)
 
-    assertTrue("a painting border keeps the node vector", m.rasterTargets.isEmpty())
-    assertNull("no frame crop for a representable node", m.root.background)
+    assertTrue(m.rasterTargets.isEmpty(), "a painting border keeps the node vector")
+    assertNull(m.root.background, "no frame crop for a representable node")
   }
 
-  @Test
-  fun aBackgroundOnlyLeafStillCountsAsPaintingSoItContributesExtent() {
+  test("a background only leaf still counts as painting so it contributes extent") {
     // A draw-only Spacer paints nothing but its background raster; `paints` must see the background
     // or the layer contributes no extent and the export falls back to the 32×32 padding canvas.
     val m = model(canvasNode(), captureCanvasDraws = true)
-    assertTrue("a background-only layer paints", m.root.paints)
+    assertTrue(m.root.paints, "a background-only layer paints")
     // The export sizes to the node (a superset of the drawn region) + padding, not the 32×32 stub.
-    assertTrue("extent reflects the drawn node, not the padding stub", m.width > 40)
+    assertTrue(m.width > 40, "extent reflects the drawn node, not the padding stub")
   }
 
-  @Test
-  fun vectorOnlyModeLeavesTheCanvasNodeWithoutABackground() {
+  test("vector only mode leaves the canvas node without a background") {
     val m = model(canvasNode(), captureCanvasDraws = false)
-    assertTrue("no raster targets in vector-only mode", m.rasterTargets.isEmpty())
-    assertNull("no background raster in vector-only mode", m.root.background)
+    assertTrue(m.rasterTargets.isEmpty(), "no raster targets in vector-only mode")
+    assertNull(m.root.background, "no background raster in vector-only mode")
     assertNull(m.root.raster)
   }
 
-  @Test
-  fun aDrawnContainerStaysVectorSoItsChildrenAreNotDoubleRendered() {
+  test("a drawn container stays vector so its children are not double rendered") {
     // A `Box(Modifier.drawBehind {…}) { child }` draws a background AND has a child. Its background
     // would be cropped from the composited frame (already containing the child's pixels), so
     // capturing it and re-drawing the editable child on top would double-render the child. The
@@ -192,10 +162,29 @@ class FigmaSvgModelCanvasDrawTest {
           ),
       )
     val m = model(container, captureCanvasDraws = true)
-    assertTrue("a drawn container is not rasterised", m.rasterTargets.isEmpty())
-    assertNull("no background on a drawn container", m.root.background)
-    assertNull("the container is not an opaque-leaf <image>", m.root.raster)
-    assertEquals("its child is preserved as a vector layer", 1, m.root.children.size)
+    assertTrue(m.rasterTargets.isEmpty(), "a drawn container is not rasterised")
+    assertNull(m.root.background, "no background on a drawn container")
+    assertNull(m.root.raster, "the container is not an opaque-leaf <image>")
+    assertEquals(1, m.root.children.size, "its child is preserved as a vector layer")
     assertNull(m.root.children.single().raster)
   }
 }
+
+private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
+
+/** A bare `Spacer` (padded box) whose progress bar is painted by a `drawBehind` on a sub-region. */
+private fun canvasNode() =
+  LayoutInspectorNode(
+    nodeId = "spacer-1",
+    component = "Spacer",
+    bounds = bounds(0, 0, 100, 40),
+    size = LayoutInspectorSize(100, 40),
+    modifiers =
+      listOf(LayoutInspectorModifier(name = "drawBehind", bounds = bounds(8, 18, 92, 22))),
+  )
+
+private fun model(node: LayoutInspectorNode, captureCanvasDraws: Boolean) =
+  FigmaSvgModel.from(
+    layout = LayoutInspectorPayload(node),
+    captureCanvasDraws = captureCanvasDraws,
+  )

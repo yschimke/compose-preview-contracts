@@ -19,6 +19,6 @@ private fun Project.configureCommonJvm() {
     extensions.configure<JavaPluginExtension> {
       toolchain { languageVersion.set(JavaLanguageVersion.of(17)) }
     }
-    tasks.withType<Test>().configureEach { useJUnit() }
+    tasks.withType<Test>().configureEach { useJUnitPlatform() }
   }
 }

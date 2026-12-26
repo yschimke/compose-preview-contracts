@@ -1,8 +1,8 @@
 package ee.schimke.composeai.daemon.protocol
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Unit tests for [RenderMetrics.fromFlatMap] — the flat `Map<String, Long>` → structured
@@ -16,10 +16,8 @@ import org.junit.Test
  * - Extras: unknown keys (e.g. `tookMs`, future host-private counters) are ignored — the four known
  *   keys still translate cleanly.
  */
-class RenderMetricsFromFlatMapTest {
-
-  @Test
-  fun happy_path_all_four_keys_present_populate_struct() {
+val RenderMetricsFromFlatMapTest by testSuite {
+  test("happy path all four keys present populate struct") {
     val map: Map<String, Long> =
       mapOf(
         RenderMetrics.KEY_HEAP_AFTER_GC_MB to 42L,
@@ -29,8 +27,8 @@ class RenderMetricsFromFlatMapTest {
       )
     val result = RenderMetrics.fromFlatMap(map)
     assertTrue(
-      "happy path should produce Populated, got $result",
       result is RenderMetrics.FromFlatMapResult.Populated,
+      "happy path should produce Populated, got $result",
     )
     val populated = (result as RenderMetrics.FromFlatMapResult.Populated).metrics
     assertEquals(42L, populated.heapAfterGcMb)
@@ -39,17 +37,15 @@ class RenderMetricsFromFlatMapTest {
     assertEquals(1234L, populated.sandboxAgeMs)
   }
 
-  @Test
-  fun null_source_returns_AbsentSource() {
+  test("null source returns absent source") {
     val result = RenderMetrics.fromFlatMap(null)
     assertTrue(
-      "null source should produce AbsentSource, got $result",
       result is RenderMetrics.FromFlatMapResult.AbsentSource,
+      "null source should produce AbsentSource, got $result",
     )
   }
 
-  @Test
-  fun missing_one_key_returns_PartialMap_with_missing_key_listed() {
+  test("missing one key returns partial map with missing key listed") {
     val map: Map<String, Long> =
       mapOf(
         RenderMetrics.KEY_HEAP_AFTER_GC_MB to 1L,
@@ -59,15 +55,14 @@ class RenderMetricsFromFlatMapTest {
       )
     val result = RenderMetrics.fromFlatMap(map)
     assertTrue(
-      "missing key should produce PartialMap, got $result",
       result is RenderMetrics.FromFlatMapResult.PartialMap,
+      "missing key should produce PartialMap, got $result",
     )
     val partial = result as RenderMetrics.FromFlatMapResult.PartialMap
     assertEquals(listOf(RenderMetrics.KEY_SANDBOX_AGE_RENDERS), partial.missingKeys)
   }
 
-  @Test
-  fun missing_multiple_keys_returns_PartialMap_with_all_missing_keys_listed() {
+  test("missing multiple keys returns partial map with all missing keys listed") {
     val map: Map<String, Long> =
       mapOf(
         RenderMetrics.KEY_HEAP_AFTER_GC_MB to 1L,
@@ -75,8 +70,8 @@ class RenderMetricsFromFlatMapTest {
       )
     val result = RenderMetrics.fromFlatMap(map)
     assertTrue(
-      "missing keys should produce PartialMap, got $result",
       result is RenderMetrics.FromFlatMapResult.PartialMap,
+      "missing keys should produce PartialMap, got $result",
     )
     val partial = result as RenderMetrics.FromFlatMapResult.PartialMap
     assertEquals(
@@ -89,8 +84,7 @@ class RenderMetricsFromFlatMapTest {
     )
   }
 
-  @Test
-  fun extra_unknown_keys_ignored_when_all_four_present() {
+  test("extra unknown keys ignored when all four present") {
     val map: Map<String, Long> =
       mapOf(
         RenderMetrics.KEY_HEAP_AFTER_GC_MB to 11L,
@@ -102,8 +96,8 @@ class RenderMetricsFromFlatMapTest {
       )
     val result = RenderMetrics.fromFlatMap(map)
     assertTrue(
-      "extras shouldn't trigger PartialMap, got $result",
       result is RenderMetrics.FromFlatMapResult.Populated,
+      "extras shouldn't trigger PartialMap, got $result",
     )
     val populated = (result as RenderMetrics.FromFlatMapResult.Populated).metrics
     assertEquals(11L, populated.heapAfterGcMb)
@@ -112,12 +106,11 @@ class RenderMetricsFromFlatMapTest {
     assertEquals(44L, populated.sandboxAgeMs)
   }
 
-  @Test
-  fun empty_map_returns_PartialMap_with_all_four_listed() {
+  test("empty map returns partial map with all four listed") {
     val result = RenderMetrics.fromFlatMap(emptyMap())
     assertTrue(
-      "empty map should produce PartialMap, got $result",
       result is RenderMetrics.FromFlatMapResult.PartialMap,
+      "empty map should produce PartialMap, got $result",
     )
     val partial = result as RenderMetrics.FromFlatMapResult.PartialMap
     assertEquals(4, partial.missingKeys.size)

@@ -1,8 +1,8 @@
 package ee.schimke.composeai.data.render.extensions
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Guards [isStructuralPreviewWrapper] — the check that keeps a `themeProvider` override from
@@ -15,35 +15,34 @@ import org.junit.Test
  * `META-INF/services/...PreviewWrapperSubstitutionProvider` resource, exactly as
  * `:data-remotecompose-connector` registers its real one.
  */
-class StructuralPreviewWrapperTest {
-
-  @Test
-  fun `upstream RemotePreviewWrapper is structural without any connector`() {
+val StructuralPreviewWrapperTest by testSuite {
+  test("upstream RemotePreviewWrapper is structural without any connector") {
     assertTrue(
       isStructuralPreviewWrapper(
         "androidx.compose.remote.tooling.preview.RemotePreviewWrapper",
-        javaClass.classLoader,
+        object {}.javaClass.classLoader,
       ),
     )
   }
 
-  @Test
-  fun `a registered provider can declare its own wrapper structural`() {
+  test("a registered provider can declare its own wrapper structural") {
     assertTrue(
       isStructuralPreviewWrapper(
         "ee.schimke.composeai.data.render.extensions.FakeStructuralWrapper",
-        javaClass.classLoader,
+        object {}.javaClass.classLoader,
       ),
     )
   }
 
-  @Test
-  fun `an ordinary theme wrapper is not structural`() {
+  test("an ordinary theme wrapper is not structural") {
     // The common case: an app's @ThemeCatalog provider, which a themeProvider override is
     // *supposed* to replace. Answering true here would silently disable the theme selector by
     // letting the preview's own theme shadow the chosen one.
     assertFalse(
-      isStructuralPreviewWrapper("com.example.AppLightThemeProvider", javaClass.classLoader),
+      isStructuralPreviewWrapper(
+        "com.example.AppLightThemeProvider",
+        object {}.javaClass.classLoader,
+      ),
     )
   }
 }

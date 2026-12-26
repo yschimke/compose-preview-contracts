@@ -1,7 +1,7 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertTrue
 
 /**
  * Two clip-edge defects the export used to have, at the model level:
@@ -12,32 +12,8 @@ import org.junit.Test
  *   `sharedBounds … verticalScroll … skipToLookaheadSize` chain) published a clip taller than the
  *   frame, leaking below-fold children. Its **clipping modifier** still carries the rendered box.
  */
-class FigmaSvgClippedNodeTest {
-
-  private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
-
-  /** A 200×200 viewport that clips, holding a row whose top half sits above the viewport. */
-  private fun straddlingRow() =
-    LayoutInspectorNode(
-      nodeId = "screen",
-      component = "Box",
-      bounds = bounds(0, 0, 200, 200),
-      size = LayoutInspectorSize(200, 200),
-      tokens = ComposeSemanticsTokens(clipsContent = true),
-      children =
-        listOf(
-          LayoutInspectorNode(
-            nodeId = "row",
-            component = "Text",
-            // Unclipped: the row starts 20px above the viewport's top edge.
-            bounds = bounds(10, -20, 190, 40),
-            size = LayoutInspectorSize(180, 60),
-          ),
-        ),
-    )
-
-  @Test
-  fun textOnANodeStraddlingAClipEdgeStillAttaches() {
+val FigmaSvgClippedNodeTest by testSuite {
+  test("text on a node straddling a clip edge still attaches") {
     val semantics =
       ComposeSemanticsPayload(
         root =
@@ -59,11 +35,10 @@ class FigmaSvgClippedNodeTest {
           density = 1f,
         ),
       )
-    assertTrue("the straddling row must keep its text:\n$svg", svg.contains(">Visible</text>"))
+    assertTrue(svg.contains(">Visible</text>"), "the straddling row must keep its text:\n$svg")
   }
 
-  @Test
-  fun textOnARowStraddlingALookaheadInflatedNodesRealViewportStillAttaches() {
+  test("text on a row straddling a lookahead inflated nodes real viewport still attaches") {
     // The two fixes have to agree on ONE box: the clipping modifier's. If the layers clip a child
     // to the rendered 100px viewport while text matching clips its candidate to the node's inflated
     // 300px bounds, a row straddling the real edge mismatches again and exports blank.
@@ -123,11 +98,10 @@ class FigmaSvgClippedNodeTest {
           density = 1f,
         ),
       )
-    assertTrue("the edge row must keep its text:\n$svg", svg.contains(">Edge</text>"))
+    assertTrue(svg.contains(">Edge</text>"), "the edge row must keep its text:\n$svg")
   }
 
-  @Test
-  fun aClippingModifiersOwnBoxWinsOverALookaheadInflatedNodeBox() {
+  test("a clipping modifiers own box wins over a lookahead inflated node box") {
     val scrollSurface =
       LayoutInspectorNode(
         nodeId = "screen",
@@ -165,12 +139,12 @@ class FigmaSvgClippedNodeTest {
     val model = FigmaSvgModel.from(layout = LayoutInspectorPayload(scrollSurface), density = 1f)
     val svg = FigmaLayeredSvg.render(model)
     assertTrue(
-      "the surface must be clipped to the rendered 100px viewport, not the 300px content:\n$svg",
       svg.contains("""height="100""""),
+      "the surface must be clipped to the rendered 100px viewport, not the 300px content:\n$svg",
     )
     assertTrue(
-      "the lookahead content height must not reach the export:\n$svg",
       !svg.contains("""height="300""""),
+      "the lookahead content height must not reach the export:\n$svg",
     )
   }
 
@@ -182,8 +156,7 @@ class FigmaSvgClippedNodeTest {
    * paint modifiers' boxes) rather than substituting the clip box whole keeps the fill off the 25px
    * margins on each side that Compose leaves blank.
    */
-  @Test
-  fun aFixedClipAroundARequiredSizeOverflowDoesNotWidenTheFill() {
+  test("a fixed clip around a required size overflow does not widen the fill") {
     val overflowing =
       LayoutInspectorNode(
         nodeId = "screen",
@@ -230,19 +203,41 @@ class FigmaSvgClippedNodeTest {
         FigmaSvgModel.from(layout = LayoutInspectorPayload(overflowing), density = 1f),
       )
     assertTrue(
+      svg.contains("""<rect x="25" y="0" width="50" height="100" fill="#FFFFFF""""),
       "the fill must be the painted 50×100 box — clipped in height, never widened to the clip:" +
         "\n$svg",
-      svg.contains("""<rect x="25" y="0" width="50" height="100" fill="#FFFFFF""""),
     )
     // The mask keeps the clipping coordinator's own rect: it is what the subtree is cut to, and
     // shrinking it to the parent's narrower paint would trim a child the render draws in full.
     assertTrue(
-      "the mask must stay the 100×100 clip box:\n$svg",
       svg.contains("""<clipPath id="clip-0"><rect x="0" y="0" width="100" height="100"/>"""),
+      "the mask must stay the 100×100 clip box:\n$svg",
     )
     assertTrue(
-      "the child spanning the viewport must keep its full 70px width:\n$svg",
       svg.contains("""width="70""""),
+      "the child spanning the viewport must keep its full 70px width:\n$svg",
     )
   }
 }
+
+private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
+
+/** A 200×200 viewport that clips, holding a row whose top half sits above the viewport. */
+private fun straddlingRow() =
+  LayoutInspectorNode(
+    nodeId = "screen",
+    component = "Box",
+    bounds = bounds(0, 0, 200, 200),
+    size = LayoutInspectorSize(200, 200),
+    tokens = ComposeSemanticsTokens(clipsContent = true),
+    children =
+      listOf(
+        LayoutInspectorNode(
+          nodeId = "row",
+          component = "Text",
+          // Unclipped: the row starts 20px above the viewport's top edge.
+          bounds = bounds(10, -20, 190, 40),
+          size = LayoutInspectorSize(180, 60),
+        ),
+      ),
+  )

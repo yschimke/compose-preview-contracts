@@ -315,6 +315,24 @@ class PlanTest(unittest.TestCase):
         self.bump('kotlin = "2.4.20"', 'kotlin = "2.4.30"')
         self.assertPlan(MODULES)
 
+    def test_test_framework_used_by_build_logic_publishes_nothing(self) -> None:
+        self.edit("gradle/libs.versions.toml", "[libraries]\n", '[libraries]\nballoon-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "balloon" }\n')
+        self.edit("gradle/libs.versions.toml", "[versions]\n", '[versions]\nballoon = "1.2.1"\n')
+        self.edit("build-logic/build.gradle.kts", "dependencies {\n", 'dependencies {\n  implementation("de.infix.testBalloon:de.infix.testBalloon.gradle.plugin:${libs.versions.balloon.get()}")\n')
+        self.commit("test framework")
+        self.git("tag", "v1.1.0")
+        self.baseline({m: "1.1.0" for m in MODULES})
+        self.bump('balloon = "1.2.1"', 'balloon = "1.2.2"')
+        self.assertIn("test-only, not an input", self.assertPlan([]))
+
+    def test_version_shared_with_a_test_framework_is_still_an_input(self) -> None:
+        self.edit("gradle/libs.versions.toml", "[libraries]\n", '[libraries]\nballoon-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "okio" }\n')
+        self.commit("shared version")
+        self.git("tag", "v1.1.0")
+        self.baseline({m: "1.1.0" for m in MODULES})
+        self.bump('okio = "3.18.2"', 'okio = "3.19.0"')
+        self.assertPlan(["a", "b"])
+
     def test_literal_lookup_in_build_logic_publishes_everything(self) -> None:
         self.bump('kotlinCoreLibraries = "2.0.21"', 'kotlinCoreLibraries = "2.1.0"')
         self.assertIn("kotlinCoreLibraries", self.assertPlan(MODULES))

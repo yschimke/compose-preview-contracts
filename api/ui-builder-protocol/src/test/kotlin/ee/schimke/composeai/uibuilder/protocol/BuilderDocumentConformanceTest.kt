@@ -1,6 +1,9 @@
 package ee.schimke.composeai.uibuilder.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -8,9 +11,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 /**
  * Real design documents, written by the builder's own serializer, read as the typed protocol.
@@ -35,25 +35,10 @@ import org.junit.Test
  * and `fontScale` as `Double` where the builder keeps the authored JSON number. Those are the
  * container fields the migration adopts rather than preserves — none of them is a property value.
  */
-class BuilderDocumentConformanceTest {
-  /** What `compose-preview-server` decodes design documents with. */
-  private val hostJson = Json {
-    classDiscriminator = "type"
-    encodeDefaults = true
-    explicitNulls = false
-    ignoreUnknownKeys = false
-  }
-
-  private val properties = MapSerializer(String.serializer(), UiValueV1.serializer())
-  private val modifiers = ListSerializer(DesignModifierV1.serializer())
-  private val eventBindings =
-    MapSerializer(String.serializer(), ListSerializer(DesignActionV1.serializer()))
-  private val slots = MapSerializer(String.serializer(), ListSerializer(String.serializer()))
-
-  @Test
-  fun everyNodeValueRoundTripsExactly() {
+val BuilderDocumentConformanceTest by testSuite {
+  test("every node value round trips exactly") {
     val documents = documentsDir().listFiles().orEmpty().filter { it.extension == "json" }
-    assertTrue("no builder documents under ${documentsDir()}", documents.size >= 5)
+    assertTrue(documents.size >= 5, "no builder documents under ${documentsDir()}")
 
     val mismatches =
       documents
@@ -63,7 +48,7 @@ class BuilderDocumentConformanceTest {
           // Strict: an unknown field anywhere in a builder document fails here, by name.
           val decoded = hostJson.decodeFromJsonElement(DesignDocumentV1.serializer(), original)
           val authored = original.getValue("nodes").jsonObject
-          assertEquals("${file.name}: node ids", authored.keys, decoded.nodes.keys)
+          assertEquals(authored.keys, decoded.nodes.keys, "${file.name}: node ids")
           decoded.nodes.flatMap { (id, node) ->
             val written = authored.getValue(id).jsonObject
             listOfNotNull(
@@ -81,14 +66,13 @@ class BuilderDocumentConformanceTest {
           }
         }
 
-    assertEquals(mismatches.joinToString("\n"), emptyList<String>(), mismatches)
+    assertEquals(emptyList<String>(), mismatches, mismatches.joinToString("\n"))
   }
 
   /**
    * Every wrapper type the corpus carries, so a document that stopped exercising one is noticed.
    */
-  @Test
-  fun theCorpusCoversTheBuildersWrapperVocabulary() {
+  test("the corpus covers the builders wrapper vocabulary") {
     val seen = mutableSetOf<String>()
     fun walk(element: JsonElement) {
       when (element) {
@@ -128,31 +112,48 @@ class BuilderDocumentConformanceTest {
         "padding",
         "adaptiveGrid",
       )
-    assertTrue("corpus no longer covers ${expected - seen}", seen.containsAll(expected))
+    assertTrue(seen.containsAll(expected), "corpus no longer covers ${expected - seen}")
   }
+}
 
-  private fun <T> encode(serializer: kotlinx.serialization.KSerializer<T>, value: T): JsonElement =
-    hostJson.encodeToJsonElement(serializer, value)
+/** What `compose-preview-server` decodes design documents with. */
+private val hostJson = Json {
+  classDiscriminator = "type"
+  encodeDefaults = true
+  explicitNulls = false
+  ignoreUnknownKeys = false
+}
 
-  private fun mismatch(
-    file: File,
-    nodeId: String,
-    field: String,
-    written: JsonObject,
-    reencoded: JsonElement,
-  ): String? {
-    val original = written[field] ?: return null
-    return if (original == reencoded) null
-    else "${file.name} node `$nodeId`.$field:\n  builder:  $original\n  protocol: $reencoded"
+private val properties = MapSerializer(String.serializer(), UiValueV1.serializer())
+
+private val modifiers = ListSerializer(DesignModifierV1.serializer())
+
+private val eventBindings =
+  MapSerializer(String.serializer(), ListSerializer(DesignActionV1.serializer()))
+
+private val slots = MapSerializer(String.serializer(), ListSerializer(String.serializer()))
+
+private fun <T> encode(serializer: kotlinx.serialization.KSerializer<T>, value: T): JsonElement =
+  hostJson.encodeToJsonElement(serializer, value)
+
+private fun mismatch(
+  file: File,
+  nodeId: String,
+  field: String,
+  written: JsonObject,
+  reencoded: JsonElement,
+): String? {
+  val original = written[field] ?: return null
+  return if (original == reencoded) null
+  else "${file.name} node `$nodeId`.$field:\n  builder:  $original\n  protocol: $reencoded"
+}
+
+private fun documentsDir(): File {
+  var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+  while (directory != null) {
+    val candidate = File(directory, "docs/ui-builder/builder-documents")
+    if (candidate.isDirectory) return candidate
+    directory = directory.parentFile
   }
-
-  private fun documentsDir(): File {
-    var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
-    while (directory != null) {
-      val candidate = File(directory, "docs/ui-builder/builder-documents")
-      if (candidate.isDirectory) return candidate
-      directory = directory.parentFile
-    }
-    error("docs/ui-builder/builder-documents not found above ${System.getProperty("user.dir")}")
-  }
+  error("docs/ui-builder/builder-documents not found above ${System.getProperty("user.dir")}")
 }

@@ -1,10 +1,10 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Regression for the "text rendered twice" figma-svg bug (Confetti wear `SessionCard`): a `Text`
@@ -17,91 +17,31 @@ import org.junit.Test
  * `<text>` the wrapper already emitted. The fix: a bounds tie in `assignTextToLayers` resolves to
  * the deepest (innermost) node, so the leaf keeps its editable text and never rasterises.
  */
-class FigmaSvgPlaceholderTextTest {
-
-  private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
-
-  /** A `Text` leaf drawing via `Modifier.placeholder` (⇒ a `drawWithContent` modifier). */
-  private fun placeholderTextLeaf(nodeId: String, l: Int, t: Int, r: Int, b: Int) =
-    LayoutInspectorNode(
-      nodeId = nodeId,
-      component = "Text",
-      bounds = bounds(l, t, r, b),
-      size = LayoutInspectorSize(r - l, b - t),
-      modifiers = listOf(LayoutInspectorModifier(name = "drawWithContent")),
-    )
-
-  /** A pass-through wrapper (a slot `Box` / `fillMaxWidth` parent) sharing the leaf's bounds. */
-  private fun wrapper(nodeId: String, l: Int, t: Int, r: Int, b: Int, child: LayoutInspectorNode) =
-    LayoutInspectorNode(
-      nodeId = nodeId,
-      component = "Box",
-      bounds = bounds(l, t, r, b),
-      size = LayoutInspectorSize(r - l, b - t),
-      children = listOf(child),
-    )
-
-  private fun semanticsText(
-    l: Int,
-    t: Int,
-    r: Int,
-    b: Int,
-    text: String,
-    nodeId: String = "sem",
-    placed: Boolean = true,
-    children: List<ComposeSemanticsNode> = emptyList(),
-  ) =
-    ComposeSemanticsNode(
-      nodeId = nodeId,
-      boundsInRoot = "$l,$t,$r,$b",
-      text = text,
-      placed = placed,
-      children = children,
-    )
-
-  private fun model(layout: LayoutInspectorNode, semanticsRoot: ComposeSemanticsNode) =
-    FigmaSvgModel.from(
-      layout = LayoutInspectorPayload(layout),
-      semantics = ComposeSemanticsPayload(semanticsRoot),
-      // Hybrid mode (a frame PNG exists to crop from) — the mode the SessionCard renders in, and
-      // the only mode in which the canvas-draw raster path is even reachable.
-      captureCanvasDraws = true,
-    )
-
-  private fun leafLayer(m: FigmaSvgModel): FigmaSvgLayer {
-    fun find(l: FigmaSvgLayer): FigmaSvgLayer? =
-      if (l.name == "Text" || l.text != null || l.raster != null || l.background != null) l
-      else l.children.firstNotNullOfOrNull(::find)
-    return find(m.root) ?: error("no leaf layer")
-  }
-
-  @Test
-  fun placeholderTextUnderASharedBoundsWrapperStaysEditableTextNotAnImage() {
+val FigmaSvgPlaceholderTextTest by testSuite {
+  test("placeholder text under a shared bounds wrapper stays editable text not an image") {
     val leaf = placeholderTextLeaf("text-1", 0, 0, 200, 50)
     val root = wrapper("slot", 0, 0, 200, 50, leaf)
     val m = model(root, semanticsText(0, 0, 200, 50, "Confetti"))
 
-    assertTrue("the placeholder Text leaf must not rasterise", m.rasterTargets.isEmpty())
+    assertTrue(m.rasterTargets.isEmpty(), "the placeholder Text leaf must not rasterise")
     val layer = leafLayer(m)
-    assertNull("no opaque <image> for a text node", layer.raster)
-    assertNull("no background <image> for a text node", layer.background)
-    assertNotNull("the run lands on the tight Text leaf as editable text", layer.text)
+    assertNull(layer.raster, "no opaque <image> for a text node")
+    assertNull(layer.background, "no background <image> for a text node")
+    assertNotNull(layer.text, "the run lands on the tight Text leaf as editable text")
     assertEquals("Confetti", layer.text!!.content)
   }
 
-  @Test
-  fun renderedSvgHasTheTextOnceAndNoImage() {
+  test("rendered svg has the text once and no image") {
     val leaf = placeholderTextLeaf("text-1", 0, 0, 200, 50)
     val root = wrapper("slot", 0, 0, 200, 50, leaf)
     val svg = FigmaLayeredSvg.render(model(root, semanticsText(0, 0, 200, 50, "Confetti")))
 
-    assertTrue("emitted as vector <text>", svg.contains("<text"))
-    assertTrue("the run is not baked into a raster <image>", !svg.contains("<image"))
-    assertEquals("the string appears exactly once", 1, svg.split(">Confetti<").size - 1)
+    assertTrue(svg.contains("<text"), "emitted as vector <text>")
+    assertTrue(!svg.contains("<image"), "the run is not baked into a raster <image>")
+    assertEquals(1, svg.split(">Confetti<").size - 1, "the string appears exactly once")
   }
 
-  @Test
-  fun anUnplacedTrialCopyDoesNotClaimTheLayerAheadOfTheRenderedText() {
+  test("an unplaced trial copy does not claim the layer ahead of the rendered text") {
     // A `SubcomposeLayout` measuring a trial copy of its content to choose a layout (Wear
     // `AlertDialogContent`) leaves a second copy of every string in the semantics tree. It is
     // never placed, so it has no position and reports the ORIGIN — and the trial slot is
@@ -123,11 +63,10 @@ class FigmaSvgPlaceholderTextTest {
 
     val m = model(root, semantics)
 
-    assertEquals("the rendered string wins the layer", "rendered", leafLayer(m).text?.content)
+    assertEquals("rendered", leafLayer(m).text?.content, "the rendered string wins the layer")
   }
 
-  @Test
-  fun aTieResolvesToTheDeeperNodeRegardlessOfSiblingOrder() {
+  test("a tie resolves to the deeper node regardless of sibling order") {
     // Two wrapper levels share the leaf's bounds; the deepest (the Text leaf) must win the tie.
     val leaf = placeholderTextLeaf("text-1", 0, 0, 200, 50)
     val inner = wrapper("inner", 0, 0, 200, 50, leaf)
@@ -137,4 +76,60 @@ class FigmaSvgPlaceholderTextTest {
     assertTrue(m.rasterTargets.isEmpty())
     assertEquals("Confetti", leafLayer(m).text?.content)
   }
+}
+
+private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
+
+/** A `Text` leaf drawing via `Modifier.placeholder` (⇒ a `drawWithContent` modifier). */
+private fun placeholderTextLeaf(nodeId: String, l: Int, t: Int, r: Int, b: Int) =
+  LayoutInspectorNode(
+    nodeId = nodeId,
+    component = "Text",
+    bounds = bounds(l, t, r, b),
+    size = LayoutInspectorSize(r - l, b - t),
+    modifiers = listOf(LayoutInspectorModifier(name = "drawWithContent")),
+  )
+
+/** A pass-through wrapper (a slot `Box` / `fillMaxWidth` parent) sharing the leaf's bounds. */
+private fun wrapper(nodeId: String, l: Int, t: Int, r: Int, b: Int, child: LayoutInspectorNode) =
+  LayoutInspectorNode(
+    nodeId = nodeId,
+    component = "Box",
+    bounds = bounds(l, t, r, b),
+    size = LayoutInspectorSize(r - l, b - t),
+    children = listOf(child),
+  )
+
+private fun semanticsText(
+  l: Int,
+  t: Int,
+  r: Int,
+  b: Int,
+  text: String,
+  nodeId: String = "sem",
+  placed: Boolean = true,
+  children: List<ComposeSemanticsNode> = emptyList(),
+) =
+  ComposeSemanticsNode(
+    nodeId = nodeId,
+    boundsInRoot = "$l,$t,$r,$b",
+    text = text,
+    placed = placed,
+    children = children,
+  )
+
+private fun model(layout: LayoutInspectorNode, semanticsRoot: ComposeSemanticsNode) =
+  FigmaSvgModel.from(
+    layout = LayoutInspectorPayload(layout),
+    semantics = ComposeSemanticsPayload(semanticsRoot),
+    // Hybrid mode (a frame PNG exists to crop from) — the mode the SessionCard renders in, and
+    // the only mode in which the canvas-draw raster path is even reachable.
+    captureCanvasDraws = true,
+  )
+
+private fun leafLayer(m: FigmaSvgModel): FigmaSvgLayer {
+  fun find(l: FigmaSvgLayer): FigmaSvgLayer? =
+    if (l.name == "Text" || l.text != null || l.raster != null || l.background != null) l
+    else l.children.firstNotNullOfOrNull(::find)
+  return find(m.root) ?: error("no leaf layer")
 }

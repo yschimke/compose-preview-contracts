@@ -1,22 +1,20 @@
 package ee.schimke.composeai.daemon.protocol
 
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Round-trip tests for the binary `composestream/1` frame header. The header is what a future
  * WebSocket data plane (or a `.cstream1` fixture file) consumes — keeping it in lockstep with the
  * JSON-tunneled `streamFrame` notifications is the regression we care about.
  */
-class StreamFrameHeaderTest {
-
-  @Test
-  fun pack_then_parse_roundtrips_every_field() {
+val StreamFrameHeaderTest by testSuite {
+  test("pack then parse roundtrips every field") {
     val original =
       StreamFrameHeader(
         codec = StreamCodec.WEBP,
@@ -34,8 +32,7 @@ class StreamFrameHeaderTest {
     assertEquals(original, parsed)
   }
 
-  @Test
-  fun unchanged_heartbeat_uses_codec_null_and_zero_payload() {
+  test("unchanged heartbeat uses codec null and zero payload") {
     val heartbeat =
       StreamFrameHeader(
         codec = null,
@@ -48,12 +45,11 @@ class StreamFrameHeaderTest {
         payloadLen = 0,
       )
     val parsed = StreamFrameHeader.parse(heartbeat.pack())
-    assertNull("unchanged heartbeat must round-trip with codec=null", parsed.codec)
+    assertNull(parsed.codec, "unchanged heartbeat must round-trip with codec=null")
     assertEquals(0, parsed.payloadLen)
   }
 
-  @Test
-  fun final_flag_survives_roundtrip() {
+  test("final flag survives roundtrip") {
     val finalFrame =
       StreamFrameHeader(
         codec = null,
@@ -70,8 +66,7 @@ class StreamFrameHeaderTest {
     assertFalse(parsed.keyframe)
   }
 
-  @Test
-  fun encodeTo_appends_payload_after_header() {
+  test("encode to appends payload after header") {
     val payload = ByteArray(8) { (it + 1).toByte() }
     val header =
       StreamFrameHeader(
@@ -87,14 +82,13 @@ class StreamFrameHeaderTest {
     val combined = header.encodeTo(payload)
     assertEquals(StreamFrameHeader.HEADER_BYTES + payload.size, combined.size)
     val tail = combined.copyOfRange(StreamFrameHeader.HEADER_BYTES, combined.size)
-    assertArrayEquals(payload, tail)
+    assertContentEquals(payload, tail)
     val parsedHeader = StreamFrameHeader.parse(combined)
     assertEquals(StreamCodec.PNG, parsedHeader.codec)
     assertEquals(payload.size, parsedHeader.payloadLen)
   }
 
-  @Test
-  fun parse_rejects_bad_magic_byte() {
+  test("parse rejects bad magic byte") {
     val good =
       StreamFrameHeader(
           codec = StreamCodec.PNG,
@@ -108,11 +102,10 @@ class StreamFrameHeaderTest {
         )
         .pack()
     good[0] = 0xAB.toByte()
-    assertThrows(IllegalArgumentException::class.java) { StreamFrameHeader.parse(good) }
+    assertFailsWith<IllegalArgumentException> { StreamFrameHeader.parse(good) }
   }
 
-  @Test
-  fun parse_rejects_unsupported_version() {
+  test("parse rejects unsupported version") {
     val good =
       StreamFrameHeader(
           codec = StreamCodec.PNG,
@@ -126,11 +119,10 @@ class StreamFrameHeaderTest {
         )
         .pack()
     good[1] = 99
-    assertThrows(IllegalArgumentException::class.java) { StreamFrameHeader.parse(good) }
+    assertFailsWith<IllegalArgumentException> { StreamFrameHeader.parse(good) }
   }
 
-  @Test
-  fun parse_rejects_unknown_codec_byte() {
+  test("parse rejects unknown codec byte") {
     val good =
       StreamFrameHeader(
           codec = StreamCodec.PNG,
@@ -145,12 +137,11 @@ class StreamFrameHeaderTest {
         .pack()
     // codec byte lives at offset 2 — see StreamFrameHeader doc.
     good[2] = 0x42
-    assertThrows(IllegalArgumentException::class.java) { StreamFrameHeader.parse(good) }
+    assertFailsWith<IllegalArgumentException> { StreamFrameHeader.parse(good) }
   }
 
-  @Test
-  fun construction_rejects_unchanged_heartbeat_with_payload() {
-    assertThrows(IllegalArgumentException::class.java) {
+  test("construction rejects unchanged heartbeat with payload") {
+    assertFailsWith<IllegalArgumentException> {
       StreamFrameHeader(
         codec = null,
         seq = 1L,
@@ -164,14 +155,12 @@ class StreamFrameHeaderTest {
     }
   }
 
-  @Test
-  fun parse_rejects_short_buffer() {
+  test("parse rejects short buffer") {
     val short = ByteArray(5)
-    assertThrows(IllegalArgumentException::class.java) { StreamFrameHeader.parse(short) }
+    assertFailsWith<IllegalArgumentException> { StreamFrameHeader.parse(short) }
   }
 
-  @Test
-  fun encodeTo_rejects_payload_size_mismatch() {
+  test("encode to rejects payload size mismatch") {
     val header =
       StreamFrameHeader(
         codec = StreamCodec.PNG,
@@ -183,6 +172,6 @@ class StreamFrameHeaderTest {
         final = false,
         payloadLen = 4,
       )
-    assertThrows(IllegalArgumentException::class.java) { header.encodeTo(ByteArray(5)) }
+    assertFailsWith<IllegalArgumentException> { header.encodeTo(ByteArray(5)) }
   }
 }

@@ -1,9 +1,9 @@
 package ee.schimke.composeai.uibuilder.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.*
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
-import org.junit.Test
 
 private data class Quad(
   val format: ExportFormatV1,
@@ -12,14 +12,8 @@ private data class Quad(
   val mediaType: String,
 )
 
-class RemoteDocumentExportProtocolTest {
-  private val json = Json {
-    encodeDefaults = true
-    ignoreUnknownKeys = false
-  }
-
-  @Test
-  fun `old capabilities do not acquire new false fields`() {
+val RemoteDocumentExportProtocolTest by testSuite {
+  test("old capabilities do not acquire new false fields") {
     val old = """{"composeCode":true,"svg":false,"png":true,"bundle":false}"""
     val capabilities = json.decodeFromString<ExportCapabilitiesV1>(old)
     assertFalse(capabilities.remoteJson)
@@ -27,13 +21,12 @@ class RemoteDocumentExportProtocolTest {
     assertEquals(Json.parseToJsonElement(old), json.encodeToJsonElement(capabilities))
   }
 
-  @Test
-  fun `new exports preserve revision and content encoding on the wire`() {
-    for ((format, spelling, encoding) in
-      listOf(
-        Triple(ExportFormatV1.JSON, "json", ExportEncodingV1.UTF8),
-        Triple(ExportFormatV1.RC, "rc", ExportEncodingV1.BASE64),
-      )) {
+  for ((format, spelling, encoding) in
+    listOf(
+      Triple(ExportFormatV1.JSON, "json", ExportEncodingV1.UTF8),
+      Triple(ExportFormatV1.RC, "rc", ExportEncodingV1.BASE64),
+    )) {
+    test("new exports preserve revision and content encoding on the wire: $format") {
       val request = ExportDesignRequestV1(designId = "screen", revision = 42, format = format)
       val encoded = json.encodeToJsonElement(request).jsonObject
       assertEquals(JsonPrimitive(spelling), encoded["format"])
@@ -50,8 +43,7 @@ class RemoteDocumentExportProtocolTest {
     }
   }
 
-  @Test
-  fun `source and binary capabilities are independently advertised`() {
+  test("source and binary capabilities are independently advertised") {
     val sourceOnly = ExportCapabilitiesV1(remoteJson = true)
     val encoded = json.encodeToJsonElement(sourceOnly).jsonObject
     assertEquals(JsonPrimitive(true), encoded["remoteJson"])
@@ -59,29 +51,28 @@ class RemoteDocumentExportProtocolTest {
     assertEquals(sourceOnly, json.decodeFromJsonElement<ExportCapabilitiesV1>(encoded))
   }
 
-  @Test
-  fun `watch face formats keep their spellings and travel as text or base64`() {
-    for ((format, spelling, encoding, mediaType) in
-      listOf(
-        Quad(
-          ExportFormatV1.WFF_XML,
-          "wff-xml",
-          ExportEncodingV1.UTF8,
-          "application/xml",
-        ),
-        Quad(
-          ExportFormatV1.WFF_BUNDLE,
-          "wff-bundle",
-          ExportEncodingV1.BASE64,
-          "application/zip",
-        ),
-        Quad(
-          ExportFormatV1.WFF_APK,
-          "wff-apk",
-          ExportEncodingV1.BASE64,
-          "application/vnd.android.package-archive",
-        ),
-      )) {
+  for ((format, spelling, encoding, mediaType) in
+    listOf(
+      Quad(
+        ExportFormatV1.WFF_XML,
+        "wff-xml",
+        ExportEncodingV1.UTF8,
+        "application/xml",
+      ),
+      Quad(
+        ExportFormatV1.WFF_BUNDLE,
+        "wff-bundle",
+        ExportEncodingV1.BASE64,
+        "application/zip",
+      ),
+      Quad(
+        ExportFormatV1.WFF_APK,
+        "wff-apk",
+        ExportEncodingV1.BASE64,
+        "application/vnd.android.package-archive",
+      ),
+    )) {
+    test("watch face formats keep their spellings and travel as text or base64: $format") {
       val request = ExportDesignRequestV1(designId = "face", revision = 7, format = format)
       val encoded = json.encodeToJsonElement(request).jsonObject
       assertEquals(JsonPrimitive(spelling), encoded["format"])
@@ -91,8 +82,7 @@ class RemoteDocumentExportProtocolTest {
     }
   }
 
-  @Test
-  fun `a reader that predates the watch face formats rejects the name rather than guessing`() {
+  test("a reader that predates the watch face formats rejects the name rather than guessing") {
     // This is why a server answers a format only to a request that named it, and why support is a
     // capability that defaults to false: an old client never sees the new name.
     val wire =
@@ -107,8 +97,7 @@ class RemoteDocumentExportProtocolTest {
     }
   }
 
-  @Test
-  fun `watch face capabilities default to absent and are advertised independently`() {
+  test("watch face capabilities default to absent and are advertised independently") {
     val none = json.encodeToJsonElement(ExportCapabilitiesV1()).jsonObject
     assertNull(none["wffXml"])
     assertNull(none["wffBundle"])
@@ -121,8 +110,7 @@ class RemoteDocumentExportProtocolTest {
     assertEquals(xmlOnly, xmlOnly.newBuilder().build())
   }
 
-  @Test
-  fun `kobento component json keeps its spelling and is gated on its own`() {
+  test("kobento component json keeps its spelling and is gated on its own") {
     val request =
       ExportDesignRequestV1(designId = "screen", revision = 7, format = ExportFormatV1.KOBENTO_JSON)
     val encoded = json.encodeToJsonElement(request).jsonObject
@@ -150,4 +138,9 @@ class RemoteDocumentExportProtocolTest {
     val old = """{"composeCode":false,"svg":false,"png":false,"bundle":false}"""
     assertFalse(json.decodeFromString<ExportCapabilitiesV1>(old).kobentoJson)
   }
+}
+
+private val json = Json {
+  encodeDefaults = true
+  ignoreUnknownKeys = false
 }

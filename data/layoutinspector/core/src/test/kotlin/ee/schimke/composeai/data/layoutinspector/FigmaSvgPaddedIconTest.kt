@@ -1,8 +1,8 @@
 package ee.schimke.composeai.data.layoutinspector
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * A padded `Icon` draws its `ImageVector` into the box left *after* the paddings ahead of its
@@ -19,108 +19,114 @@ import org.junit.Test
  * The `Modifier.paint` entry carries the rect the painter actually filled, so the export fits the
  * vector to that instead.
  */
-class FigmaSvgPaddedIconTest {
+val FigmaSvgPaddedIconTest by testSuite {
+  testFixture {
+    object {
+      val glyph =
+        LayoutInspectorVectorGraphic(
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+          paths =
+            listOf(
+              LayoutInspectorVectorPath(pathData = "M0 0 L24 0 L24 24 Z", fillArgb = "#FF112233"),
+            ),
+        )
 
-  private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
-
-  private val glyph =
-    LayoutInspectorVectorGraphic(
-      viewportWidth = 24f,
-      viewportHeight = 24f,
-      paths =
-        listOf(LayoutInspectorVectorPath(pathData = "M0 0 L24 0 L24 24 Z", fillArgb = "#FF112233")),
-    )
-
-  /**
-   * An icon node placed across the whole 105×105 button, whose painter — after a 21px padding —
-   * fills only the inner 63×63. [paintBounds] is what the connector captures off the
-   * `Modifier.paint` entry; null models an older capture that carried no modifier bounds.
-   */
-  private fun iconInButton(paintBounds: LayoutInspectorBounds?) =
-    LayoutInspectorNode(
-      nodeId = "button-1",
-      component = "Box",
-      bounds = bounds(0, 0, 105, 105),
-      size = LayoutInspectorSize(105, 105),
-      children =
-        listOf(
-          LayoutInspectorNode(
-            nodeId = "icon-1",
-            component = "Icon",
-            bounds = bounds(0, 0, 105, 105),
-            size = LayoutInspectorSize(105, 105),
-            vectorGraphic = glyph,
-            modifiers =
-              listOf(
-                LayoutInspectorModifier(name = "padding", bounds = bounds(0, 0, 105, 105)),
-                LayoutInspectorModifier(name = "paint", bounds = paintBounds),
+      /**
+       * An icon node placed across the whole 105×105 button, whose painter — after a 21px padding —
+       * fills only the inner 63×63. [paintBounds] is what the connector captures off the
+       * `Modifier.paint` entry; null models an older capture that carried no modifier bounds.
+       */
+      fun iconInButton(paintBounds: LayoutInspectorBounds?) =
+        LayoutInspectorNode(
+          nodeId = "button-1",
+          component = "Box",
+          bounds = bounds(0, 0, 105, 105),
+          size = LayoutInspectorSize(105, 105),
+          children =
+            listOf(
+              LayoutInspectorNode(
+                nodeId = "icon-1",
+                component = "Icon",
+                bounds = bounds(0, 0, 105, 105),
+                size = LayoutInspectorSize(105, 105),
+                vectorGraphic = glyph,
+                modifiers =
+                  listOf(
+                    LayoutInspectorModifier(name = "padding", bounds = bounds(0, 0, 105, 105)),
+                    LayoutInspectorModifier(name = "paint", bounds = paintBounds),
+                  ),
               ),
-          ),
-        ),
-    )
+            ),
+        )
 
-  private fun iconLayer(paintBounds: LayoutInspectorBounds?): FigmaSvgLayer {
-    val root =
-      FigmaSvgModel.from(layout = LayoutInspectorPayload(iconInButton(paintBounds)), density = 1f)
-        .root
-    return firstVector(root) ?: error("vector layer not found")
+      fun iconLayer(paintBounds: LayoutInspectorBounds?): FigmaSvgLayer {
+        val root =
+          FigmaSvgModel.from(
+              layout = LayoutInspectorPayload(iconInButton(paintBounds)),
+              density = 1f,
+            )
+            .root
+        return firstVector(root) ?: error("vector layer not found")
+      }
+    }
   }
+    .asContextForEach {
+      test("the vector fits the painters own rect not the button box") {
+        val icon = iconLayer(bounds(21, 21, 84, 84))
+        assertEquals(21, icon.left)
+        assertEquals(21, icon.top)
+        assertEquals(63, icon.right - icon.left)
+        assertEquals(63, icon.bottom - icon.top)
+        // The layout slot handed to the emitter is that same drawn rect, so the fit is 63/24 — not
+        // the
+        // 105/24 the node box would have given.
+        val vector = requireNotNull(icon.vector)
+        assertEquals(63, vector.layoutWidth)
+        assertEquals(63, vector.layoutHeight)
+      }
 
-  private fun firstVector(layer: FigmaSvgLayer): FigmaSvgLayer? =
-    if (layer.vector != null) layer else layer.children.firstNotNullOfOrNull { firstVector(it) }
+      test("the emitted group scales the glyph to the drawn rect") {
+        val svg =
+          FigmaLayeredSvg.render(
+            FigmaSvgModel.from(
+              layout = LayoutInspectorPayload(iconInButton(bounds(21, 21, 84, 84))),
+              density = 1f,
+            ),
+          )
+        // 63px drawn / 24 viewport units = 2.62, uniform; and it lands on the drawn rect's origin.
+        assertTrue(
+          svg.contains("translate(21 21) scale(2.62 2.62)"),
+          "expected a 2.62 fit at the padded origin, got:\n$svg",
+        )
+      }
 
-  @Test
-  fun theVectorFitsThePaintersOwnRectNotTheButtonBox() {
-    val icon = iconLayer(bounds(21, 21, 84, 84))
-    assertEquals(21, icon.left)
-    assertEquals(21, icon.top)
-    assertEquals(63, icon.right - icon.left)
-    assertEquals(63, icon.bottom - icon.top)
-    // The layout slot handed to the emitter is that same drawn rect, so the fit is 63/24 — not the
-    // 105/24 the node box would have given.
-    val vector = requireNotNull(icon.vector)
-    assertEquals(63, vector.layoutWidth)
-    assertEquals(63, vector.layoutHeight)
-  }
+      test("a capture without paint bounds keeps the node box") {
+        // Older `layout-inspector.json` files carry no modifier bounds; the export must degrade to
+        // what
+        // it did before rather than collapsing the icon.
+        val icon = iconLayer(null)
+        assertEquals(0, icon.left)
+        assertEquals(105, icon.right - icon.left)
+      }
 
-  @Test
-  fun theEmittedGroupScalesTheGlyphToTheDrawnRect() {
-    val svg =
-      FigmaLayeredSvg.render(
-        FigmaSvgModel.from(
-          layout = LayoutInspectorPayload(iconInButton(bounds(21, 21, 84, 84))),
-          density = 1f,
-        ),
-      )
-    // 63px drawn / 24 viewport units = 2.62, uniform; and it lands on the drawn rect's origin.
-    assertTrue(
-      "expected a 2.62 fit at the padded origin, got:\n$svg",
-      svg.contains("translate(21 21) scale(2.62 2.62)"),
-    )
-  }
+      test("a paint rect outside the node box is ignored") {
+        // A detached / not-yet-placed coordinate reports a rect the painter cannot have filled.
+        // Trusting
+        // it would move the icon off its node, so the node box wins.
+        val icon = iconLayer(bounds(-40, -40, 300, 300))
+        assertEquals(0, icon.left)
+        assertEquals(105, icon.right - icon.left)
+      }
 
-  @Test
-  fun aCaptureWithoutPaintBoundsKeepsTheNodeBox() {
-    // Older `layout-inspector.json` files carry no modifier bounds; the export must degrade to what
-    // it did before rather than collapsing the icon.
-    val icon = iconLayer(null)
-    assertEquals(0, icon.left)
-    assertEquals(105, icon.right - icon.left)
-  }
-
-  @Test
-  fun aPaintRectOutsideTheNodeBoxIsIgnored() {
-    // A detached / not-yet-placed coordinate reports a rect the painter cannot have filled.
-    // Trusting
-    // it would move the icon off its node, so the node box wins.
-    val icon = iconLayer(bounds(-40, -40, 300, 300))
-    assertEquals(0, icon.left)
-    assertEquals(105, icon.right - icon.left)
-  }
-
-  @Test
-  fun aDegeneratePaintRectIsIgnored() {
-    val icon = iconLayer(bounds(0, 0, 0, 0))
-    assertEquals(105, icon.right - icon.left)
-  }
+      test("a degenerate paint rect is ignored") {
+        val icon = iconLayer(bounds(0, 0, 0, 0))
+        assertEquals(105, icon.right - icon.left)
+      }
+    }
 }
+
+private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
+
+private fun firstVector(layer: FigmaSvgLayer): FigmaSvgLayer? =
+  if (layer.vector != null) layer else layer.children.firstNotNullOfOrNull { firstVector(it) }

@@ -15,6 +15,9 @@ dependencies {
   implementation(
     "com.ncorti.ktfmt.gradle:com.ncorti.ktfmt.gradle.gradle.plugin:${libs.versions.ktfmt.get()}"
   )
+  implementation(
+    "de.infix.testBalloon:de.infix.testBalloon.gradle.plugin:${libs.versions.testballoon.get()}"
+  )
 }
 
 gradlePlugin {
@@ -31,6 +34,10 @@ gradlePlugin {
       id = "composeai.kotlin-conventions"
       implementationClass = "ee.schimke.composeai.buildlogic.ComposeAiKotlinConventionsPlugin"
     }
+    register("composeAiTestBalloonConventions") {
+      id = "composeai.testballoon-conventions"
+      implementationClass = "ee.schimke.composeai.buildlogic.ComposeAiTestBalloonConventionsPlugin"
+    }
     register("composeAiMavenPublishing") {
       id = "composeai.maven-publishing"
       implementationClass = "ee.schimke.composeai.buildlogic.ComposeAiMavenPublishingPlugin"
@@ -42,6 +49,9 @@ gradlePlugin {
   }
 }
 
-dependencies { testImplementation(kotlin("test-junit5")) }
+dependencies {
+  testImplementation(platform(libs.junit.bom))
+  testImplementation(kotlin("test-junit5"))
+}
 
 tasks.test { useJUnitPlatform() }

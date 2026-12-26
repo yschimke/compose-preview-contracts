@@ -1,12 +1,11 @@
 package ee.schimke.composeai.data.render
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class RenderTraceTest {
-  @Test
-  fun `spans are rebased onto the first span and ordered parents-first`() {
+val RenderTraceTest by testSuite {
+  test("spans are rebased onto the first span and ordered parents-first") {
     val trace =
       RenderTrace.of(
         backend = "desktop",
@@ -25,8 +24,7 @@ class RenderTraceTest {
     assertEquals(3000L, trace.totalMicros)
   }
 
-  @Test
-  fun `sections aggregate repeated phases and sort by total time`() {
+  test("sections aggregate repeated phases and sort by total time") {
     val trace =
       RenderTrace.of(
         backend = "desktop",
@@ -46,8 +44,7 @@ class RenderTraceTest {
     assertEquals(3000L, frame.maxMicros)
   }
 
-  @Test
-  fun `an empty trace is well-formed rather than absent`() {
+  test("an empty trace is well-formed rather than absent") {
     val trace = RenderTrace.of(backend = "android", events = emptyList())
 
     assertEquals(0L, trace.totalMicros)
@@ -55,8 +52,7 @@ class RenderTraceTest {
     assertTrue(trace.sections.isEmpty())
   }
 
-  @Test
-  fun `recorder collects spans with nesting even when the disk artefact is off`() {
+  test("recorder collects spans with nesting even when the disk artefact is off") {
     // The whole point of the v2 split: `enabled = false` means "don't write the Perfetto JSON",
     // not "don't measure". A daemon with the artefact switched off must still answer render/trace.
     val recorder =
@@ -77,8 +73,7 @@ class RenderTraceTest {
     assertTrue(recorder.payload().traceEvents.isEmpty())
   }
 
-  @Test
-  fun `a section that throws still closes its span and restores depth`() {
+  test("a section that throws still closes its span and restores depth") {
     val recorder =
       PerfettoTraceDataProducer.recorder(previewId = "p", backend = "desktop", enabled = false)
 
@@ -90,8 +85,7 @@ class RenderTraceTest {
     assertEquals(listOf(0, 0), trace.spans.map { it.depth })
   }
 
-  @Test
-  fun `aggregates survive the span retention cap`() {
+  test("aggregates survive the span retention cap") {
     // The cap truncates the *timeline*; it must not truncate the summary. A long interactive
     // session hits the cap precisely because one phase repeats a lot, so aggregates built from the
     // retained spans would under-report exactly the phase worth looking at.
@@ -123,8 +117,7 @@ class RenderTraceTest {
     )
   }
 
-  @Test
-  fun `dropping the outermost section keeps the retained offsets on the real origin`() {
+  test("dropping the outermost section keeps the retained offsets on the real origin") {
     // Sections are appended as they close, so an enclosing section closes last and is the first
     // thing the cap sheds. Its children then start *after* the render did — and rebasing them onto
     // their own minimum while reporting the full duration would place every phase at 0.
@@ -166,8 +159,7 @@ class RenderTraceTest {
     assertEquals(20_000L, trace.totalMicros)
   }
 
-  @Test
-  fun `a live recorder that sheds its enclosing section still reports every child`() {
+  test("a live recorder that sheds its enclosing section still reports every child") {
     // The wall-clock half of the pair above: no offset assertions (those truncate at microsecond
     // resolution), just that the cap sheds the enclosing section and the aggregates survive it.
     val recorder =
@@ -185,8 +177,7 @@ class RenderTraceTest {
     assertEquals(5_000, trace.sections.single { it.name == "compose:frame" }.count)
   }
 
-  @Test
-  fun `payload keeps the v1 shape when no spans were recorded`() {
+  test("payload keeps the v1 shape when no spans were recorded") {
     val payload = RenderTraceDataProduct.payloadFrom(mapOf("tookMs" to 7L), trace = null)
 
     val json = payload.toString()

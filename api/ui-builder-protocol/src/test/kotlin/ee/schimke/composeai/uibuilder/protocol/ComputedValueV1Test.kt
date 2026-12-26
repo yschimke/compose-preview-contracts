@@ -1,16 +1,13 @@
 package ee.schimke.composeai.uibuilder.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import org.junit.Assert.assertEquals
-import org.junit.Test
 
 /** Computed values written by the builder survive the wire unchanged, nested trees included. */
-class ComputedValueV1Test {
-  private val json = Json { classDiscriminator = "type" }
-
-  @Test
-  fun expressionsAndSystemValuesRoundTrip() {
+val ComputedValueV1Test by testSuite {
+  test("expressions and system values round trip") {
     val wire =
       """{"type":"expr","op":"mul","args":[{"type":"expr","op":"mod","args":""" +
         """[{"type":"system","value":"time.secondOfHour"},{"type":"int","value":60}]},""" +
@@ -38,8 +35,7 @@ class ComputedValueV1Test {
     )
   }
 
-  @Test
-  fun aRemoteCallModifierCarriesComputedArguments() {
+  test("a remote call modifier carries computed arguments") {
     val wire =
       """{"type":"remoteCall","name":"graphicsLayer","args":{"rotationZ":""" +
         """{"type":"expr","op":"mul","args":[{"type":"state","variable":"turn"},""" +
@@ -56,3 +52,5 @@ class ComputedValueV1Test {
     )
   }
 }
+
+private val json = Json { classDiscriminator = "type" }

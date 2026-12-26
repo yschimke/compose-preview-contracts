@@ -1,8 +1,8 @@
 package ee.schimke.composeai.data.render.extensions
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * Verifies [loadIrReplayClass] discovers a registered [IrReplayComposableProvider] by format. The
@@ -10,19 +10,16 @@ import org.junit.Test
  * as `:data-remotecompose-connector` registers its real one — so this exercises the same
  * ServiceLoader path the daemon uses.
  */
-class IrReplayComposableProviderTest {
-
-  @Test
-  fun `resolves the registered provider's class by format`() {
+val IrReplayComposableProviderTest by testSuite {
+  test("resolves the registered provider's class by format") {
     assertEquals(
       FakeReplayComposable::class.java,
-      loadIrReplayClass("test-fmt", javaClass.classLoader),
+      loadIrReplayClass("test-fmt", object {}.javaClass.classLoader),
     )
   }
 
-  @Test
-  fun `returns null for an unregistered format`() {
-    assertNull(loadIrReplayClass("no-such-format", javaClass.classLoader))
+  test("returns null for an unregistered format") {
+    assertNull(loadIrReplayClass("no-such-format", object {}.javaClass.classLoader))
   }
 }
 

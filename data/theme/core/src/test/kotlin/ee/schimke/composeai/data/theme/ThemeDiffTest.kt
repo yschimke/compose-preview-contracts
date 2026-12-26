@@ -1,21 +1,13 @@
 package ee.schimke.composeai.data.theme
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.ThemeDiffProduct
 import ee.schimke.composeai.daemon.protocol.TypographyToken
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-class ThemeDiffTest {
-
-  private fun payload(
-    colors: Map<String, String> = emptyMap(),
-    shapes: Map<String, String> = emptyMap(),
-    typography: Map<String, TypographyToken> = emptyMap(),
-  ): ThemePayload = ThemePayload(ResolvedThemeTokens(colors, typography, shapes))
-
-  @Test
-  fun identical_tokens_yield_empty_delta() {
+val ThemeDiffTest by testSuite {
+  test("identical tokens yield empty delta") {
     val p = payload(colors = mapOf("primary" to "0xFF6750A4"), shapes = mapOf("large" to "16.0dp"))
     val delta = ThemeDiff.diff(p, p)
     assertTrue(delta.isEmpty)
@@ -23,8 +15,7 @@ class ThemeDiffTest {
     assertEquals(ThemeDiffProduct.SCHEMA, delta.schema)
   }
 
-  @Test
-  fun changed_color_reports_from_to() {
+  test("changed color reports from to") {
     val base = payload(colors = mapOf("primary" to "0xFF6750A4"))
     val head = payload(colors = mapOf("primary" to "0xFFB3261E"))
     val delta = ThemeDiff.diff(base, head)
@@ -35,8 +26,7 @@ class ThemeDiffTest {
     assertEquals("0xFFB3261E", change.to)
   }
 
-  @Test
-  fun added_and_removed_tokens_have_null_on_the_absent_side() {
+  test("added and removed tokens have null on the absent side") {
     val base = payload(colors = mapOf("primary" to "0xFF000000"))
     val head = payload(colors = mapOf("tertiary" to "0xFF7D5260"))
     val delta = ThemeDiff.diff(base, head)
@@ -50,8 +40,7 @@ class ThemeDiffTest {
     assertEquals("0xFF7D5260", added.to)
   }
 
-  @Test
-  fun shape_changes_are_reported() {
+  test("shape changes are reported") {
     val base = payload(shapes = mapOf("large" to "16.0dp"))
     val head = payload(shapes = mapOf("large" to "28.0dp"))
     val delta = ThemeDiff.diff(base, head)
@@ -60,8 +49,7 @@ class ThemeDiffTest {
     assertEquals("28.0dp", delta.shapes.single().to)
   }
 
-  @Test
-  fun typography_token_change_is_reported_whole() {
+  test("typography token change is reported whole") {
     val base = payload(typography = mapOf("bodyLarge" to TypographyToken(fontSize = 16f)))
     val head = payload(typography = mapOf("bodyLarge" to TypographyToken(fontSize = 18f)))
     val delta = ThemeDiff.diff(base, head)
@@ -72,3 +60,9 @@ class ThemeDiffTest {
     assertEquals(18f, change.to?.fontSize)
   }
 }
+
+private fun payload(
+  colors: Map<String, String> = emptyMap(),
+  shapes: Map<String, String> = emptyMap(),
+  typography: Map<String, TypographyToken> = emptyMap(),
+): ThemePayload = ThemePayload(ResolvedThemeTokens(colors, typography, shapes))

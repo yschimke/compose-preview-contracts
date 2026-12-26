@@ -249,6 +249,9 @@ or a literal `findVersion("…")`). Everything publishes instead when:
   enumeration); or
 - the catalog cannot be parsed, or a section other than those four changed.
 
+JUnit and TestBalloon are never inputs: no artifact or POM carries a test framework, though
+build-logic applies TestBalloon to every module with tests.
+
 **AGP is the one build-logic input confined further.** Every published module applies
 `composeai.android-conventions`, but that plugin touches AGP only inside
 `withPlugin("com.android.…")`, so an AGP bump reaches only modules that apply an Android plugin —

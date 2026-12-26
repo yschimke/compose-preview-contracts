@@ -1,13 +1,12 @@
 package ee.schimke.composeai.discovery
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.DataInputStream
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class ScreenDocumentJvmFloorTest {
-  @Test
-  fun `screen document bytecode can load on Java 17 regardless of the Gradle JVM`() {
+val ScreenDocumentJvmFloorTest by testSuite {
+  test("screen document bytecode can load on Java 17 regardless of the Gradle JVM") {
     val type = ScreenDocument::class.java
     DataInputStream(requireNotNull(type.getResourceAsStream("ScreenDocument.class"))).use { input ->
       assertEquals(0xCAFEBABE.toInt(), input.readInt())

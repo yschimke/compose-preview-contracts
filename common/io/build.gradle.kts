@@ -13,13 +13,13 @@ plugins {
   id("composeai.base-conventions")
   id("composeai.maven-publishing")
   alias(libs.plugins.kotlin.jvm)
+  id("composeai.testballoon-conventions")
 }
 
 dependencies {
   // `api` so downstream modules get Okio's `Path` / `FileSystem` without re-declaring it.
   api(libs.okio)
 
-  testImplementation(libs.junit)
   testImplementation(kotlin("test"))
 }
 

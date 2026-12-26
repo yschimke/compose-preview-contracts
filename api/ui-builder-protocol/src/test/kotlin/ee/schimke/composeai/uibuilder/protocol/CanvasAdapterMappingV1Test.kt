@@ -1,16 +1,13 @@
 package ee.schimke.composeai.uibuilder.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class CanvasAdapterMappingV1Test {
-  private val json = Json { encodeDefaults = false }
-
-  @Test
-  fun `a canvas adapter can normalize names and defaults without changing the component`() {
+val CanvasAdapterMappingV1Test by testSuite {
+  test("a canvas adapter can normalize names and defaults without changing the component") {
     val mapping =
       CanvasAdapterMappingV1.Builder()
         .also {
@@ -39,3 +36,5 @@ class CanvasAdapterMappingV1Test {
     assertEquals(JsonPrimitive("outlined"), decoded.canvasMapping?.defaults?.get("variant"))
   }
 }
+
+private val json = Json { encodeDefaults = false }

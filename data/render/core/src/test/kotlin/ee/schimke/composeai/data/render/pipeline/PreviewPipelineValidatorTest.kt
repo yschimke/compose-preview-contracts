@@ -1,17 +1,16 @@
 package ee.schimke.composeai.data.render.pipeline
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.ExtractionSpec
 import ee.schimke.composeai.daemon.protocol.PipelineCapability
 import ee.schimke.composeai.daemon.protocol.PipelineStepTrait
 import ee.schimke.composeai.daemon.protocol.PreviewPipelineStep
 import ee.schimke.composeai.daemon.protocol.SamplingPolicy
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-class PreviewPipelineValidatorTest {
-  @Test
-  fun validScrollGifWithDeviceClipAndA11yOverlay() {
+val PreviewPipelineValidatorTest by testSuite {
+  test("valid scroll gif with device clip and a11y overlay") {
     val plan =
       PreviewPipelinePlan(
         listOf(
@@ -70,8 +69,7 @@ class PreviewPipelineValidatorTest {
     assertTrue(PreviewPipelineValidator.validate(plan).isEmpty())
   }
 
-  @Test
-  fun rejectsMultipleInteractiveDrivers() {
+  test("rejects multiple interactive drivers") {
     val errors =
       PreviewPipelineValidator.validate(
         PreviewPipelinePlan(
@@ -91,8 +89,7 @@ class PreviewPipelineValidatorTest {
     assertEquals(listOf("MultipleInteractiveDrivers"), errors.map { it.code })
   }
 
-  @Test
-  fun rejectsTwoScenarioDrivers() {
+  test("rejects two scenario drivers") {
     val errors =
       PreviewPipelineValidator.validate(
         PreviewPipelinePlan(
@@ -106,8 +103,7 @@ class PreviewPipelineValidatorTest {
     assertEquals(listOf("MultipleScenarioDrivers"), errors.map { it.code })
   }
 
-  @Test
-  fun rejectsMissingOverlayInputs() {
+  test("rejects missing overlay inputs") {
     val errors =
       PreviewPipelineValidator.validate(
         PreviewPipelinePlan(
@@ -125,8 +121,7 @@ class PreviewPipelineValidatorTest {
     assertEquals(listOf("MissingCapability"), errors.map { it.code })
   }
 
-  @Test
-  fun rejectsProcessorBeforeItsInputsExist() {
+  test("rejects processor before its inputs exist") {
     val errors =
       PreviewPipelineValidator.validate(
         PreviewPipelinePlan(
@@ -148,8 +143,7 @@ class PreviewPipelineValidatorTest {
     assertEquals(listOf("MissingCapability"), errors.map { it.code })
   }
 
-  @Test
-  fun rejectsEachFrameExtractorWithoutFrames() {
+  test("rejects each frame extractor without frames") {
     val errors =
       PreviewPipelineValidator.validate(
         PreviewPipelinePlan(

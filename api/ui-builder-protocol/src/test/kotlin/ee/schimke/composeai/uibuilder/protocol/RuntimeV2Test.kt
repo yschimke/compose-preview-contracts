@@ -1,17 +1,14 @@
 package ee.schimke.composeai.uibuilder.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import org.junit.Test
 
-class RuntimeV2Test {
-  private val json = Json { encodeDefaults = true }
-
-  @Test
-  fun `render document carries an explicit authoring surface`() {
+val RuntimeV2Test by testSuite {
+  test("render document carries an explicit authoring surface") {
     val payload =
       UiBuilderRendererRenderDocumentV2(
         document = JsonObject(mapOf("id" to JsonPrimitive("design"))),
@@ -47,8 +44,7 @@ class RuntimeV2Test {
     assertEquals(UiBuilderRendererSurfaceModeV2.AUTHORING_UNROLLED, decodedPayload.surface.mode)
   }
 
-  @Test
-  fun `v1 remains independently decodable`() {
+  test("v1 remains independently decodable") {
     val v1 =
       UiBuilderRendererMessageV1(
         runtimeId = "wear-m3-p1-abcd",
@@ -63,3 +59,5 @@ class RuntimeV2Test {
     assertEquals(UI_BUILDER_RENDERER_PROTOCOL_VERSION_V1, decoded.protocolVersion)
   }
 }
+
+private val json = Json { encodeDefaults = true }

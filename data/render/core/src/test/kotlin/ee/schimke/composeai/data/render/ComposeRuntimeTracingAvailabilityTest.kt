@@ -1,19 +1,17 @@
 package ee.schimke.composeai.data.render
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-class ComposeRuntimeTracingAvailabilityTest {
-  @Test
-  fun detectsComposeRuntimeTracingWhenClassIsVisible() {
+val ComposeRuntimeTracingAvailabilityTest by testSuite {
+  test("detects compose runtime tracing when class is visible") {
     val loader = androidx.compose.runtime.tracing.ComposeRuntimeTracing::class.java.classLoader
 
     assertTrue(ComposeRuntimeTracingAvailability.isAvailable(loader))
   }
 
-  @Test
-  fun reportsUnavailableWhenClassLoaderCannotSeeTracingClass() {
+  test("reports unavailable when class loader cannot see tracing class") {
     val loader = object : ClassLoader(null) {}
 
     assertFalse(ComposeRuntimeTracingAvailability.isAvailable(loader))

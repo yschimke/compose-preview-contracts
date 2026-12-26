@@ -1,13 +1,13 @@
 package ee.schimke.composeai.uibuilder.protocol
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 /**
  * The published JSON Schemas are the serializers, written down.
@@ -20,22 +20,10 @@ import org.junit.Test
  * The committed fixtures are then validated against those files, so a schema that is accurate about
  * the types but wrong about what real documents look like fails too.
  */
-class ProtocolJsonSchemaTest {
-  private val schemas: Map<String, Pair<String, KSerializer<*>>> =
-    mapOf(
-      "production-uid-v1.schema.json" to
-        ("Production UID (v1)" to
-          ee.schimke.composeai.uibuilder.protocol.production.ProductionUidFileV1.serializer()),
-      "design-document-v1.schema.json" to ("Design document (v1)" to DesignDocumentV1.serializer()),
-      "design-mutation-v1.schema.json" to ("Design mutation (v1)" to DesignMutationV1.serializer()),
-      "design-submission-v1.schema.json" to
-        ("Design submission (v1)" to DesignSubmissionV1.serializer()),
-    )
-
-  @Test
-  fun committedSchemasMatchTheSerializers() {
-    val update = System.getenv("UPDATE_SCHEMAS") == "1"
-    schemas.forEach { (file, spec) ->
+val ProtocolJsonSchemaTest by testSuite {
+  for ((file, spec) in schemas) {
+    test("committed schemas match the serializers: $file") {
+      val update = System.getenv("UPDATE_SCHEMAS") == "1"
       val generated =
         schemaJson.encodeToString(
           JsonObject.serializer(),
@@ -43,35 +31,33 @@ class ProtocolJsonSchemaTest {
         ) + "\n"
       val target = File(schemaDir(), file)
       if (update) target.writeText(generated)
-      assertTrue("missing $file - run with UPDATE_SCHEMAS=1", target.isFile)
+      assertTrue(target.isFile, "missing $file - run with UPDATE_SCHEMAS=1")
       assertEquals(
-        "$file is stale; regenerate with UPDATE_SCHEMAS=1 ./gradlew :ui-builder-protocol:jvmTest",
         target.readText(),
         generated,
+        "$file is stale; regenerate with UPDATE_SCHEMAS=1 ./gradlew :ui-builder-protocol:jvmTest",
       )
     }
   }
 
-  @Test
-  fun everyDocumentFixtureValidatesAgainstTheDocumentSchema() {
-    val validator = validator("design-document-v1.schema.json")
-    val documents =
-      listOf(
-        "materialized-confetti.json",
-        "materialized-jetcaster.json",
-        "materialized-components.json",
-      )
-    documents.forEach { name ->
+  for (name in
+    listOf(
+      "materialized-confetti.json",
+      "materialized-jetcaster.json",
+      "materialized-components.json",
+    )) {
+    test("every document fixture validates against the document schema: $name") {
+      val validator = validator("design-document-v1.schema.json")
+
       val violations = validator.validate(Json.parseToJsonElement(fixture(name)))
       assertTrue(
-        "$name violates the document schema:\n${violations.joinToString("\n")}",
         violations.isEmpty(),
+        "$name violates the document schema:\n${violations.joinToString("\n")}",
       )
     }
   }
 
-  @Test
-  fun theLosslessFixtureValidatesAgainstTheSubmissionAndMutationSchemas() {
+  test("the lossless fixture validates against the submission and mutation schemas") {
     val fixture = Json.parseToJsonElement(fixture("lossless-document-command.json")).jsonObject
     val submissions = validator("design-submission-v1.schema.json")
     val mutations = validator("design-mutation-v1.schema.json")
@@ -87,13 +73,12 @@ class ProtocolJsonSchemaTest {
       }
     }
     assertTrue(
-      "lossless fixture violates the schemas:\n${problems.joinToString("\n")}",
       problems.isEmpty(),
+      "lossless fixture violates the schemas:\n${problems.joinToString("\n")}",
     )
   }
 
-  @Test
-  fun aBrokenDocumentIsRejected() {
+  test("a broken document is rejected") {
     val validator = validator("design-document-v1.schema.json")
     val document = Json.parseToJsonElement(fixture("materialized-confetti.json")).jsonObject
     val withoutRoots = JsonObject(document - "roots")
@@ -103,36 +88,46 @@ class ProtocolJsonSchemaTest {
     assertTrue(validator.validate(unknownField).any { "unexpected property futureField" in it })
   }
 
-  @Test
-  fun theMutationSchemaListsTheMutationVocabulary() {
+  test("the mutation schema lists the mutation vocabulary") {
     val schema =
       Json.parseToJsonElement(File(schemaDir(), "design-mutation-v1.schema.json").readText())
         .jsonObject
     val defs = schema["\$defs"] as JsonObject
-    assertTrue("insertNode missing", defs.keys.any { it.endsWith("insertNode") })
+    assertTrue(defs.keys.any { it.endsWith("insertNode") }, "insertNode missing")
   }
+}
 
-  private fun validator(file: String) =
-    SubsetSchemaValidator(Json.parseToJsonElement(File(schemaDir(), file).readText()).jsonObject)
+private val schemas: Map<String, Pair<String, KSerializer<*>>> =
+  mapOf(
+    "production-uid-v1.schema.json" to
+      ("Production UID (v1)" to
+        ee.schimke.composeai.uibuilder.protocol.production.ProductionUidFileV1.serializer()),
+    "design-document-v1.schema.json" to ("Design document (v1)" to DesignDocumentV1.serializer()),
+    "design-mutation-v1.schema.json" to ("Design mutation (v1)" to DesignMutationV1.serializer()),
+    "design-submission-v1.schema.json" to
+      ("Design submission (v1)" to DesignSubmissionV1.serializer()),
+  )
 
-  private fun schemaDir(): File =
-    locate("src/jvmMain/resources/schemas", "api/ui-builder-protocol/src/jvmMain/resources/schemas")
+private fun validator(file: String) =
+  SubsetSchemaValidator(Json.parseToJsonElement(File(schemaDir(), file).readText()).jsonObject)
 
-  private fun fixture(name: String): String =
-    File(locate("docs/ui-builder/protocol-fixtures/v1"), name).readText()
+private fun schemaDir(): File =
+  locate("src/jvmMain/resources/schemas", "api/ui-builder-protocol/src/jvmMain/resources/schemas")
 
-  private fun locate(vararg candidates: String): File {
-    var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
-    while (directory != null) {
-      candidates.forEach { candidate ->
-        File(directory, candidate)
-          .takeIf { it.isDirectory }
-          ?.let {
-            return it
-          }
-      }
-      directory = directory.parentFile
+private fun fixture(name: String): String =
+  File(locate("docs/ui-builder/protocol-fixtures/v1"), name).readText()
+
+private fun locate(vararg candidates: String): File {
+  var directory: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+  while (directory != null) {
+    candidates.forEach { candidate ->
+      File(directory, candidate)
+        .takeIf { it.isDirectory }
+        ?.let {
+          return it
+        }
     }
-    error("cannot locate any of ${candidates.toList()}")
+    directory = directory.parentFile
   }
+  error("cannot locate any of ${candidates.toList()}")
 }

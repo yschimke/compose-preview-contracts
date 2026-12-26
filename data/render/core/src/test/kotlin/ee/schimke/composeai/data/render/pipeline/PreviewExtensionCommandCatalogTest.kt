@@ -1,12 +1,11 @@
 package ee.schimke.composeai.data.render.pipeline
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-class PreviewExtensionCommandCatalogTest {
-  @Test
-  fun accessibilityOverlayCommandIsOwnedByAnnotatedPreviewDescriptor() {
+val PreviewExtensionCommandCatalogTest by testSuite {
+  test("accessibility overlay command is owned by annotated preview descriptor") {
     val overlayDescriptor =
       PreviewExtensionCommandCatalog.extensions.single { it.id == "a11y-overlay" }
     val annotatedDescriptor =
@@ -19,8 +18,7 @@ class PreviewExtensionCommandCatalogTest {
     assertEquals(command, PreviewExtensionCommandCatalog.commandById("a11y-overlay.get"))
   }
 
-  @Test
-  fun deviceBackgroundCommandIsCataloged() {
+  test("device background command is cataloged") {
     val descriptor =
       PreviewExtensionCommandCatalog.extensions.single { it.id == "render-device-background" }
 

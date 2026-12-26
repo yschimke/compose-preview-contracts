@@ -1,6 +1,6 @@
 package ee.schimke.composeai.catalog.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -25,13 +25,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * decoded value re-encodes to the golden's bytes under both the server's `Json` and a plain one,
  * and decodes the same with every `null` left out, as a writer without `encodeDefaults` sends it.
  */
-class CatalogReadLevel2Test {
-  private val serverJson = Json { encodeDefaults = true }
-  private val strictJson = Json
-  private val readerJson = Json { ignoreUnknownKeys = true }
-
-  @Test
-  fun `goldens are what the server writes`() {
+val CatalogReadLevel2Test by testSuite {
+  test("goldens are what the server writes") {
     val goldens = CatalogReadLevel2Goldens
     assertEquals(
       goldens.CAPABILITIES,
@@ -60,8 +55,7 @@ class CatalogReadLevel2Test {
     }
   }
 
-  @Test
-  fun `capabilities decode strictly`() {
+  test("capabilities decode strictly") {
     val body =
       decodeWhole(CatalogReadCapabilitiesV1.serializer(), CatalogReadLevel2Goldens.CAPABILITIES)
     assertEquals(CatalogReadCapabilitiesV1.SCHEMA, body.schema)
@@ -107,8 +101,7 @@ class CatalogReadLevel2Test {
     assertEquals(body, body.newBuilder().build())
   }
 
-  @Test
-  fun `catalog history decodes strictly in every mode`() {
+  test("catalog history decodes strictly in every mode") {
     val (published, local, none) =
       CatalogReadLevel2Goldens.serverHistories().map { (golden, _) ->
         decodeWhole(CatalogReadHistoryV1.serializer(), golden)
@@ -132,8 +125,7 @@ class CatalogReadLevel2Test {
     assertEquals(published, published.newBuilder().build())
   }
 
-  @Test
-  fun `a preview timeline decodes strictly, and no timeline is null, not empty`() {
+  test("a preview timeline decodes strictly, and no timeline is null, not empty") {
     val (timeline, unindexed, localEmpty) =
       CatalogReadLevel2Goldens.serverPreviewHistories().map { (golden, _) ->
         decodeWhole(CatalogReadPreviewHistoryV1.serializer(), golden)
@@ -162,8 +154,7 @@ class CatalogReadLevel2Test {
     assertEquals(timeline, timeline.newBuilder().build())
   }
 
-  @Test
-  fun `the guidelines body carries the record opaquely`() {
+  test("the guidelines body carries the record opaquely") {
     val (found, missing) =
       CatalogReadLevel2Goldens.serverGuidelines().map { (golden, _) ->
         decodeWhole(CatalogReadGuidelinesV1.serializer(), golden)
@@ -189,8 +180,7 @@ class CatalogReadLevel2Test {
     )
   }
 
-  @Test
-  fun `a body missing a required field is refused`() {
+  test("a body missing a required field is refused") {
     assertFailsWith<SerializationException> {
       readerJson.decodeFromString(CatalogReadHistoryV1.serializer(), """{"schema":"x"}""")
     }
@@ -202,8 +192,7 @@ class CatalogReadLevel2Test {
     }
   }
 
-  @Test
-  fun `the routes name their parameters`() {
+  test("the routes name their parameters") {
     val perPreview =
       listOf(CatalogReadRoutesV1.PREVIEW_HISTORY_PATH, CatalogReadRoutesV1.GUIDELINES_PATH)
     val perCatalog = listOf(CatalogReadRoutesV1.CAPABILITIES_PATH, CatalogReadRoutesV1.HISTORY_PATH)
@@ -222,35 +211,39 @@ class CatalogReadLevel2Test {
       )
     roots.forEach { (root, path) -> assertEquals(path, "/{system}$root") }
   }
-
-  /**
-   * Decodes [golden] strictly, then checks it re-encodes to the same bytes with and without
-   * `encodeDefaults`, and that a body with every `null` left out decodes to the same value.
-   */
-  private fun <T> decodeWhole(serializer: KSerializer<T>, golden: String): T {
-    val value = strictJson.decodeFromString(serializer, golden)
-    assertEquals(golden, serverJson.encodeToString(serializer, value), "server encoder")
-    assertEquals(golden, strictJson.encodeToString(serializer, value), "plain encoder")
-    val absent = withoutNulls(Json.parseToJsonElement(golden))
-    assertEquals(value, strictJson.decodeFromJsonElement(serializer, absent), "nulls absent")
-    return value
-  }
-
-  /**
-   * [element] with every `null` dropped, except inside an opaque `record` (not this contract's).
-   */
-  private fun withoutNulls(element: JsonElement): JsonElement =
-    when (element) {
-      is JsonObject ->
-        JsonObject(
-          element
-            .filterValues { it != JsonNull }
-            .mapValues { (key, value) -> if (key == "record") value else withoutNulls(value) },
-        )
-      is JsonArray -> JsonArray(element.map(::withoutNulls))
-      else -> element
-    }
 }
+
+private val serverJson = Json { encodeDefaults = true }
+
+private val strictJson = Json
+
+private val readerJson = Json { ignoreUnknownKeys = true }
+
+/**
+ * Decodes [golden] strictly, then checks it re-encodes to the same bytes with and without
+ * `encodeDefaults`, and that a body with every `null` left out decodes to the same value.
+ */
+private fun <T> decodeWhole(serializer: KSerializer<T>, golden: String): T {
+  val value = strictJson.decodeFromString(serializer, golden)
+  assertEquals(golden, serverJson.encodeToString(serializer, value), "server encoder")
+  assertEquals(golden, strictJson.encodeToString(serializer, value), "plain encoder")
+  val absent = withoutNulls(Json.parseToJsonElement(golden))
+  assertEquals(value, strictJson.decodeFromJsonElement(serializer, absent), "nulls absent")
+  return value
+}
+
+/** [element] with every `null` dropped, except inside an opaque `record` (not this contract's). */
+private fun withoutNulls(element: JsonElement): JsonElement =
+  when (element) {
+    is JsonObject ->
+      JsonObject(
+        element
+          .filterValues { it != JsonNull }
+          .mapValues { (key, value) -> if (key == "record") value else withoutNulls(value) },
+      )
+    is JsonArray -> JsonArray(element.map(::withoutNulls))
+    else -> element
+  }
 
 /**
  * #2092's bodies, built from the values its `ServeCatalogReadRoutesTest` serves, in the shapes

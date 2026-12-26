@@ -1,69 +1,17 @@
 package ee.schimke.composeai.data.layoutinspector
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.ByteArrayInputStream
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-class FigmaLayeredSvgTest {
-
-  private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
-
-  /**
-   * Parses [svg] with a namespace-aware XML parser and fails the test if it isn't well-formed. The
-   * layered export is meant to round-trip through Figma / Illustrator, which read the `.svg` as XML
-   * (strict), not through Chromium's lenient HTML parser — so an unescaped `&`/`<` anywhere (a
-   * `<text>`, an attribute, or the `@font-face` `<style>` block) is a hard import failure, not a
-   * cosmetic one. The document declares no DTD, so parsing pulls no external entities.
-   */
-  private fun assertWellFormedXml(svg: String) {
-    val builder = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-    builder.newDocumentBuilder().parse(ByteArrayInputStream(svg.toByteArray(Charsets.UTF_8)))
-  }
-
-  private fun layoutNode(
-    component: String,
-    l: Int,
-    t: Int,
-    r: Int,
-    b: Int,
-    tokens: ComposeSemanticsTokens? = null,
-    modifiers: List<LayoutInspectorModifier> = emptyList(),
-    children: List<LayoutInspectorNode> = emptyList(),
-  ) =
-    LayoutInspectorNode(
-      nodeId = component,
-      component = component,
-      bounds = bounds(l, t, r, b),
-      size = LayoutInspectorSize(r - l, b - t),
-      modifiers = modifiers,
-      tokens = tokens,
-      children = children,
-    )
-
-  private fun render(
-    layout: LayoutInspectorNode,
-    semantics: ComposeSemanticsNode? = null,
-    colorNames: Map<String, String> = emptyMap(),
-    density: Float = 1f,
-  ): String {
-    val model =
-      FigmaSvgModel.from(
-        layout = LayoutInspectorPayload(layout),
-        semantics = semantics?.let { ComposeSemanticsPayload(it) },
-        colorNames = colorNames,
-        density = density,
-      )
-    return FigmaLayeredSvg.render(model)
-  }
-
-  @Test
-  fun vectorPathCarriesStrokeLinecap() {
+val FigmaLayeredSvgTest by testSuite {
+  test("vector path carries stroke linecap") {
     val node =
       LayoutInspectorNode(
         nodeId = "c",
@@ -89,8 +37,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("""stroke-linecap="round""""))
   }
 
-  @Test
-  fun vectorPreservesItsAspectRatioInsideANonSquareLayer() {
+  test("vector preserves its aspect ratio inside a non square layer") {
     val node =
       LayoutInspectorNode(
         nodeId = "icon",
@@ -115,8 +62,8 @@ class FigmaLayeredSvgTest {
 
     // A 24×24 vector fits the 48×12 layer at 0.5× and is horizontally centered. Independent
     // scaling would emit scale(2 0.5), visibly flattening the icon.
-    assertTrue(svg, svg.contains("""transform="translate(28 20) scale(0.5 0.5)""""))
-    assertFalse(svg, svg.contains("scale(2 0.5)"))
+    assertTrue(svg.contains("""transform="translate(28 20) scale(0.5 0.5)""""), svg)
+    assertFalse(svg.contains("scale(2 0.5)"), svg)
   }
 
   /**
@@ -126,8 +73,7 @@ class FigmaLayeredSvgTest {
    * cyan-to-purple border. The captured gradient is now emitted as a real `<linearGradient>` def
    * the stroke references, so it survives *and* stays editable in Figma.
    */
-  @Test
-  fun aGradientBorderIsEmittedAsALinearGradientStroke() {
+  test("a gradient border is emitted as a linear gradient stroke") {
     val node =
       layoutNode(
         "IconButton",
@@ -153,18 +99,17 @@ class FigmaLayeredSvgTest {
     val svg = render(node)
 
     assertWellFormedXml(svg)
-    assertTrue(svg, svg.contains("<linearGradient"))
-    assertTrue("first stop", svg.contains("""stop-color="#00FFFF""""))
-    assertTrue("second stop", svg.contains("""stop-color="#7B1FA2""""))
-    assertTrue("diagonal", svg.contains("""x2="1""") && svg.contains("""y2="1""""))
-    assertTrue("the stroke references the def", svg.contains("""stroke="url(#gs-"""))
+    assertTrue(svg.contains("<linearGradient"), svg)
+    assertTrue(svg.contains("""stop-color="#00FFFF""""), "first stop")
+    assertTrue(svg.contains("""stop-color="#7B1FA2""""), "second stop")
+    assertTrue(svg.contains("""x2="1""") && svg.contains("""y2="1""""), "diagonal")
+    assertTrue(svg.contains("""stroke="url(#gs-"""), "the stroke references the def")
     // Evenly spaced by default, as Compose does when the brush declares no stops.
-    assertTrue(svg, svg.contains("""offset="0""""))
-    assertTrue(svg, svg.contains("""offset="1""""))
+    assertTrue(svg.contains("""offset="0""""), svg)
+    assertTrue(svg.contains("""offset="1""""), svg)
   }
 
-  @Test
-  fun aGradientBackgroundIsEmittedAsALinearGradientFill() {
+  test("a gradient background is emitted as a linear gradient fill") {
     val node =
       layoutNode(
         "Ramp",
@@ -185,14 +130,13 @@ class FigmaLayeredSvgTest {
     val svg = render(node)
 
     assertWellFormedXml(svg)
-    assertTrue("the fill references the def", svg.contains("""fill="url(#gf-"""))
-    assertTrue("explicit stop position is kept", svg.contains("""offset="0.75""""))
+    assertTrue(svg.contains("""fill="url(#gf-"""), "the fill references the def")
+    assertTrue(svg.contains("""offset="0.75""""), "explicit stop position is kept")
     // A translucent stop keeps its alpha as stop-opacity rather than losing it in the hex.
-    assertTrue(svg, svg.contains("""stop-opacity="0.5"""))
+    assertTrue(svg.contains("""stop-opacity="0.5"""), svg)
   }
 
-  @Test
-  fun aLayerWithBothGradientsGetsTwoDistinctDefs() {
+  test("a layer with both gradients gets two distinct defs") {
     val node =
       layoutNode(
         "Chip",
@@ -210,32 +154,10 @@ class FigmaLayeredSvgTest {
     val svg = render(node)
 
     assertWellFormedXml(svg)
-    assertEquals("one def per gradient", 2, Regex("<linearGradient").findAll(svg).count())
-    assertTrue(svg, svg.contains("""fill="url(#gf-"""))
-    assertTrue(svg, svg.contains("""stroke="url(#gs-"""))
+    assertEquals(2, Regex("<linearGradient").findAll(svg).count(), "one def per gradient")
+    assertTrue(svg.contains("""fill="url(#gf-"""), svg)
+    assertTrue(svg.contains("""stroke="url(#gs-"""), svg)
     assertGradientReferencesResolve(svg)
-  }
-
-  /** Every `url(#…)` a shape points at, and every `<linearGradient id="…">` the doc defines. */
-  private fun gradientRefs(svg: String) =
-    Regex("""url\(#(g[fs]-[^)]+)\)""").findAll(svg).map { it.groupValues[1] }.toList()
-
-  private fun gradientDefIds(svg: String) =
-    Regex("""<linearGradient id="([^"]+)"""").findAll(svg).map { it.groupValues[1] }.toList()
-
-  /**
-   * A `url(#…)` that names no def paints nothing at all, so the gradient silently disappears —
-   * which is the very failure #2852 is about. Asserting the *prefix* of the reference isn't enough
-   * to catch that; the id has to actually resolve.
-   */
-  private fun assertGradientReferencesResolve(svg: String) {
-    val defs = gradientDefIds(svg)
-    val refs = gradientRefs(svg)
-    assertTrue("expected at least one gradient reference in\n$svg", refs.isNotEmpty())
-    for (ref in refs) {
-      assertTrue("`url(#$ref)` resolves to no def (defs: $defs)\n$svg", defs.contains(ref))
-    }
-    assertEquals("def ids must be unique", defs.size, defs.distinct().size)
   }
 
   /**
@@ -245,8 +167,7 @@ class FigmaLayeredSvgTest {
    * rounds to a 1px inset, so every bordered gradient layer emitted a dangling `url(#…)` and drew
    * nothing.
    */
-  @Test
-  fun aBorderedGradientLayerReferencesTheDefThatWasActuallyEmitted() {
+  test("a bordered gradient layer references the def that was actually emitted") {
     val node =
       layoutNode(
         "GradientRing",
@@ -274,8 +195,7 @@ class FigmaLayeredSvgTest {
    * the same slug — so an id derived from name + coordinates collided and both shapes resolved to
    * one def, painting one layer with the other's colours.
    */
-  @Test
-  fun overlaidSiblingsSharingANameAndOriginGetDistinctGradientIds() {
+  test("overlaid siblings sharing a name and origin get distinct gradient ids") {
     fun ramp(first: String, second: String) =
       layoutNode(
         "Ramp",
@@ -301,12 +221,12 @@ class FigmaLayeredSvgTest {
     val svg = render(node)
 
     assertWellFormedXml(svg)
-    assertEquals("one def per gradient", 2, gradientDefIds(svg).size)
+    assertEquals(2, gradientDefIds(svg).size, "one def per gradient")
     assertGradientReferencesResolve(svg)
-    assertEquals("each sibling references its own def", 2, gradientRefs(svg).distinct().size)
+    assertEquals(2, gradientRefs(svg).distinct().size, "each sibling references its own def")
     // Both colour pairs survive — a collision would drop one layer's stops entirely.
-    assertTrue(svg, svg.contains("""stop-color="#111111""""))
-    assertTrue(svg, svg.contains("""stop-color="#333333""""))
+    assertTrue(svg.contains("""stop-color="#111111""""), svg)
+    assertTrue(svg.contains("""stop-color="#333333""""), svg)
   }
 
   /**
@@ -314,8 +234,7 @@ class FigmaLayeredSvgTest {
    * width on the flat `stroke` alone left every brush ring at the 1px default, so Jetsnack's 2dp
    * gradient ring drew as a hairline (and thinner still at capture densities above 1).
    */
-  @Test
-  fun aGradientBorderUsesTheCapturedWidth() {
+  test("a gradient border uses the captured width") {
     val node =
       layoutNode(
         "GradientRing",
@@ -335,13 +254,12 @@ class FigmaLayeredSvgTest {
 
     assertWellFormedXml(svg)
     assertTrue(
-      "2dp at density 2 is a 4px ring, not a 1px hairline\n$svg",
       svg.contains("""stroke-width="4""""),
+      "2dp at density 2 is a 4px ring, not a 1px hairline\n$svg",
     )
   }
 
-  @Test
-  fun vectorRetainsAnExplicitNonuniformLayoutTransform() {
+  test("vector retains an explicit nonuniform layout transform") {
     // "Explicit" is the captured `transform`: the node really is drawn through a
     // `graphicsLayer(scaleX = 2f)`, so the vector is stretched to match. The bounds agree with
     // that scale (24 × 2 = 48 wide), but it's the transform — not the bounds ratio — that decides.
@@ -368,11 +286,10 @@ class FigmaLayeredSvgTest {
 
     val svg = render(node)
 
-    assertTrue(svg, svg.contains("""transform="translate(10 20) scale(2 1)""""))
+    assertTrue(svg.contains("""transform="translate(10 20) scale(2 1)""""), svg)
   }
 
-  @Test
-  fun drawCapturedVectorRetainsAnAxisMirror() {
+  test("draw captured vector retains an axis mirror") {
     // Material 3 implements a bottom-to-top VerticalSlider track by drawing in its normal local
     // coordinates through `scale(1f, -1f)`. Bounds retain the same axis-aligned box, so only the
     // signed captured transform distinguishes the intended mirror from an ordinary track.
@@ -401,8 +318,8 @@ class FigmaLayeredSvgTest {
     val svg = render(node)
 
     assertTrue(
-      "the origin moves to the bottom edge before the negative Y scale\n$svg",
       svg.contains("""transform="translate(10 938) scale(1 -1)""""),
+      "the origin moves to the bottom edge before the negative Y scale\n$svg",
     )
   }
 
@@ -412,8 +329,7 @@ class FigmaLayeredSvgTest {
    * of drawn box to layout slot squashed it to `scale(0.49 0.13)`; with no captured `transform`
    * there is no draw-time scale to apply, so it must stay square.
    */
-  @Test
-  fun aClippedVectorStaysSquareInsteadOfBeingSquashedToItsDrawnBox() {
+  test("a clipped vector stays square instead of being squashed to its drawn box") {
     val node =
       LayoutInspectorNode(
         nodeId = "icon",
@@ -438,15 +354,14 @@ class FigmaLayeredSvgTest {
 
     val svg = render(node)
 
-    assertTrue("the icon must stay square\n$svg", svg.contains("""scale(1 1)"""))
-    assertFalse("the drawn-box ratio must not become a scale\n$svg", svg.contains("scale(0.5 0.13"))
+    assertTrue(svg.contains("""scale(1 1)"""), "the icon must stay square\n$svg")
+    assertFalse(svg.contains("scale(0.5 0.13"), "the drawn-box ratio must not become a scale\n$svg")
   }
 
   /**
    * A uniformly shrunk node (Wear's curved-edge transform, #2615) still scales with its capture.
    */
-  @Test
-  fun aDrawCapturedControlKeepsItsPlacedBoundsScale() {
+  test("a draw captured control keeps its placed bounds scale") {
     // A draw-captured control records its viewport in *placed* px while measuring to its 48dp
     // touch target, so the drawn/slot ratio is what maps it back — dropping it would draw a
     // RadioButton at 2.4× over its own box. Only `ImageVector` nodes take the transform rule.
@@ -473,12 +388,11 @@ class FigmaLayeredSvgTest {
 
     val svg = render(node)
 
-    assertTrue("the control must draw at its own size\n$svg", svg.contains("""scale(1 1)"""))
-    assertFalse("must not blow up to the touch target\n$svg", svg.contains("scale(2.4"))
+    assertTrue(svg.contains("""scale(1 1)"""), "the control must draw at its own size\n$svg")
+    assertFalse(svg.contains("scale(2.4"), "must not blow up to the touch target\n$svg")
   }
 
-  @Test
-  fun aUniformlyScaledVectorFollowsItsCapturedTransform() {
+  test("a uniformly scaled vector follows its captured transform") {
     val node =
       LayoutInspectorNode(
         nodeId = "icon",
@@ -511,8 +425,7 @@ class FigmaLayeredSvgTest {
    * scale: an embedded Jetchat mic group blew up from `scale(2.62)` to `scale(6.54)` that way. The
    * fit must come from the drawn bounds alone, uniformly.
    */
-  @Test
-  fun aScaledVectorFitsItsDrawnBoundsInsteadOfDoubleCountingTheTransform() {
+  test("a scaled vector fits its drawn bounds instead of double counting the transform") {
     val node =
       LayoutInspectorNode(
         nodeId = "icon",
@@ -538,8 +451,8 @@ class FigmaLayeredSvgTest {
 
     val svg = render(node)
 
-    assertTrue("fits the drawn bounds once\n$svg", svg.contains("""scale(2.5 2.5)"""))
-    assertFalse("must not double-count the captured scale\n$svg", svg.contains("scale(6.25"))
+    assertTrue(svg.contains("""scale(2.5 2.5)"""), "fits the drawn bounds once\n$svg")
+    assertFalse(svg.contains("scale(6.25"), "must not double-count the captured scale\n$svg")
   }
 
   /**
@@ -549,8 +462,7 @@ class FigmaLayeredSvgTest {
    * uniform transform is the signal that the two axes should stay equal — fit the viewport
    * uniformly into the drawn bounds instead, `scale(0.5 0.5)`.
    */
-  @Test
-  fun aUniformlyScaledVectorInANonSquareSlotKeepsItsAspectRatio() {
+  test("a uniformly scaled vector in a non square slot keeps its aspect ratio") {
     val node =
       LayoutInspectorNode(
         nodeId = "icon",
@@ -575,12 +487,11 @@ class FigmaLayeredSvgTest {
 
     val svg = render(node)
 
-    assertTrue("the icon must keep its aspect ratio\n$svg", svg.contains("""scale(0.5 0.5)"""))
-    assertFalse("a square icon must not be squashed\n$svg", svg.contains("scale(1 0.5)"))
+    assertTrue(svg.contains("""scale(0.5 0.5)"""), "the icon must keep its aspect ratio\n$svg")
+    assertFalse(svg.contains("scale(1 0.5)"), "a square icon must not be squashed\n$svg")
   }
 
-  @Test
-  fun vectorHonorsExplicitFillBoundsContentScale() {
+  test("vector honors explicit fill bounds content scale") {
     val node =
       LayoutInspectorNode(
         nodeId = "image",
@@ -610,11 +521,10 @@ class FigmaLayeredSvgTest {
 
     val svg = render(node)
 
-    assertTrue(svg, svg.contains("""transform="translate(10 20) scale(2 0.5)""""))
+    assertTrue(svg.contains("""transform="translate(10 20) scale(2 0.5)""""), svg)
   }
 
-  @Test
-  fun everyLayoutNodeBecomesANamedGroup() {
+  test("every layout node becomes a named group") {
     val svg =
       render(
         layoutNode(
@@ -634,8 +544,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.trimEnd().endsWith("</svg>"))
   }
 
-  @Test
-  fun layerNameStripsMeasurePolicySuffixSoGroupsReadAsComposables() {
+  test("layer name strips measure policy suffix so groups read as composables") {
     // When source-info resolution fails the component falls back to the measure-policy class name
     // (`BoxMeasurePolicy`, `RootMeasurePolicy`); the layer id should read as the composable
     // instead.
@@ -654,14 +563,13 @@ class FigmaLayeredSvgTest {
             ),
         ),
       )
-    assertTrue(svg, svg.contains("""<g id="Root""""))
-    assertTrue(svg, svg.contains("""<g id="Box""""))
-    assertTrue(svg, svg.contains("""<g id="OutlinedTextField""""))
-    assertFalse(svg, svg.contains("MeasurePolicy"))
+    assertTrue(svg.contains("""<g id="Root""""), svg)
+    assertTrue(svg.contains("""<g id="Box""""), svg)
+    assertTrue(svg.contains("""<g id="OutlinedTextField""""), svg)
+    assertFalse(svg.contains("MeasurePolicy"), svg)
   }
 
-  @Test
-  fun collapsesPurePassthroughWrappersIntoTheirSingleChild() {
+  test("collapses pure passthrough wrappers into their single child") {
     // Compose stacks anonymous single-child layout nodes per widget (padding / min-size / clip
     // wrappers). Those draw nothing and only nest one child, so they collapse into the child that
     // actually paints — the export shouldn't emit a pile of empty <g> groups.
@@ -707,15 +615,14 @@ class FigmaLayeredSvgTest {
         ),
       )
     // The two empty wrappers are gone; the painting Button and the root frame survive.
-    assertFalse(svg, svg.contains("WrapperA"))
-    assertFalse(svg, svg.contains("WrapperB"))
-    assertTrue(svg, svg.contains("""<g id="Screen""""))
-    assertTrue(svg, svg.contains("""<g id="Button""""))
-    assertTrue(svg, svg.contains("<rect"))
+    assertFalse(svg.contains("WrapperA"), svg)
+    assertFalse(svg.contains("WrapperB"), svg)
+    assertTrue(svg.contains("""<g id="Screen""""), svg)
+    assertTrue(svg.contains("""<g id="Button""""), svg)
+    assertTrue(svg.contains("<rect"), svg)
   }
 
-  @Test
-  fun keepsGroupingLayersThatHoldMultipleChildren() {
+  test("keeps grouping layers that hold multiple children") {
     // A pass-through node with 2+ children genuinely groups siblings — it's real structure, not a
     // redundant nesting level, so it must be preserved even though it draws nothing itself.
     val svg =
@@ -741,12 +648,11 @@ class FigmaLayeredSvgTest {
             ),
         ),
       )
-    assertTrue(svg, svg.contains("""<g id="Left""""))
-    assertTrue(svg, svg.contains("""<g id="Right""""))
+    assertTrue(svg.contains("""<g id="Left""""), svg)
+    assertTrue(svg.contains("""<g id="Right""""), svg)
   }
 
-  @Test
-  fun layerLabelPrefersInheritedDisplayNameOverOwnComponent() {
+  test("layer label prefers inherited display name over own component") {
     // A node keeps its own identity in `component` (here a measure-policy fallback), but the layer
     // label reads the friendly inherited `displayName`.
     val svg =
@@ -760,36 +666,9 @@ class FigmaLayeredSvgTest {
           tokens = ComposeSemanticsTokens(backgroundColor = "#FF000000"),
         ),
       )
-    assertTrue(svg, svg.contains("""<g id="Card""""))
-    assertFalse(svg, svg.contains("""id="Box"""))
+    assertTrue(svg.contains("""<g id="Card""""), svg)
+    assertFalse(svg.contains("""id="Box"""), svg)
   }
-
-  private fun plusVector(fromDrawCapture: Boolean) =
-    LayoutInspectorVectorGraphic(
-      viewportWidth = 24f,
-      viewportHeight = 24f,
-      paths =
-        listOf(LayoutInspectorVectorPath(pathData = "M11 5h2v14h-2z", fillArgb = "#FF000000")),
-      fromDrawCapture = fromDrawCapture,
-    )
-
-  private fun tintModifier() =
-    LayoutInspectorModifier(name = "drawWithContent", properties = emptyMap())
-
-  private fun vectorNode(
-    vector: LayoutInspectorVectorGraphic,
-    modifiers: List<LayoutInspectorModifier>,
-  ) =
-    LayoutInspectorPayload(
-      LayoutInspectorNode(
-        nodeId = "icon",
-        component = "Icon",
-        bounds = LayoutInspectorBounds(0, 0, 24, 24),
-        size = LayoutInspectorSize(24, 24),
-        vectorGraphic = vector,
-        modifiers = modifiers,
-      ),
-    )
 
   /**
    * Issue #2852: Jetsnack tints its gradient icons with `Modifier.drawWithContent { drawContent();
@@ -797,8 +676,7 @@ class FigmaLayeredSvgTest {
    * no faithful SVG equivalent, and the export emitted the bare `ImageVector` — painting the
    * untinted black glyph the PNG never shows. The node must raster so the tint survives.
    */
-  @Test
-  fun anIconDrawnOverByABlendModeTintRastersInsteadOfLosingTheTint() {
+  test("an icon drawn over by a blend mode tint rasters instead of losing the tint") {
     val model =
       FigmaSvgModel.from(
         layout = vectorNode(plusVector(fromDrawCapture = false), listOf(tintModifier())),
@@ -807,7 +685,7 @@ class FigmaLayeredSvgTest {
 
     assertEquals(listOf("icon"), model.rasterTargets.map { it.nodeId })
     val svg = FigmaLayeredSvg.render(model)
-    assertTrue("the untinted vector must not be emitted\n$svg", !svg.contains("M11 5h2v14h-2z"))
+    assertTrue(!svg.contains("M11 5h2v14h-2z"), "the untinted vector must not be emitted\n$svg")
   }
 
   /**
@@ -816,8 +694,7 @@ class FigmaLayeredSvgTest {
    * to crop that recovered box — cropping the raw zero-area one yields the transparent 1×1
    * fallback, i.e. the icon disappears instead of being preserved.
    */
-  @Test
-  fun anOverDrawnIconWithRecoveredBoundsRastersAtItsRecoveredSize() {
+  test("an over drawn icon with recovered bounds rasters at its recovered size") {
     val model =
       FigmaSvgModel.from(
         layout =
@@ -845,13 +722,12 @@ class FigmaLayeredSvgTest {
 
     val target = model.rasterTargets.single { it.nodeId == "icon" }
     assertTrue(
-      "the raster must cover the recovered box, not a zero-area one: $target",
       target.right > target.left && target.bottom > target.top,
+      "the raster must cover the recovered box, not a zero-area one: $target",
     )
   }
 
-  @Test
-  fun anIconWithNoOverDrawStaysAnEditableVector() {
+  test("an icon with no over draw stays an editable vector") {
     val model =
       FigmaSvgModel.from(
         layout = vectorNode(plusVector(fromDrawCapture = false), emptyList()),
@@ -867,21 +743,19 @@ class FigmaLayeredSvgTest {
    * progress arc) the modifier is already fully represented by them, so rastering would throw away
    * the editable capture the recorder just made.
    */
-  @Test
-  fun aCapturedDrawKeepsItsVectorRatherThanRasteringItsOwnModifier() {
+  test("a captured draw keeps its vector rather than rastering its own modifier") {
     val model =
       FigmaSvgModel.from(
         layout = vectorNode(plusVector(fromDrawCapture = true), listOf(tintModifier())),
         captureCanvasDraws = true,
       )
 
-    assertTrue("a captured draw is its own vector", model.rasterTargets.isEmpty())
+    assertTrue(model.rasterTargets.isEmpty(), "a captured draw is its own vector")
     assertTrue(FigmaLayeredSvg.render(model).contains("M11 5h2v14h-2z"))
   }
 
   /** With no frame to crop from, the untinted vector still beats a broken `<image>` reference. */
-  @Test
-  fun withoutAFrameToCropTheOverDrawnIconKeepsItsVector() {
+  test("without a frame to crop the over drawn icon keeps its vector") {
     val model =
       FigmaSvgModel.from(
         layout = vectorNode(plusVector(fromDrawCapture = false), listOf(tintModifier())),
@@ -892,8 +766,7 @@ class FigmaLayeredSvgTest {
     assertTrue(FigmaLayeredSvg.render(model).contains("M11 5h2v14h-2z"))
   }
 
-  @Test
-  fun inheritedDisplayNameIsNotUsedForOpaqueRasterMatching() {
+  test("inherited display name is not used for opaque raster matching") {
     // Regression guard (#2469 follow-up): an IconButton's internal wrapper inherits the label
     // "IconButton" for display, but its own identity is a plain Box — it must NOT match the "Icon"
     // raster fragment and rasterise, which would drop the whole editable button subtree into a PNG.
@@ -941,11 +814,10 @@ class FigmaLayeredSvgTest {
     // Only the real Icon leaf became a raster; the IconButton wrapper stayed editable vector.
     assertEquals(listOf("icon"), model.rasterTargets.map { it.nodeId })
     val svg = FigmaLayeredSvg.render(model)
-    assertTrue(svg, svg.contains("""<g id="IconButton""""))
+    assertTrue(svg.contains("""<g id="IconButton""""), svg)
   }
 
-  @Test
-  fun ownMeasurePolicyIdentityStillRastersUnderAnInheritedLabel() {
+  test("own measure policy identity still rasters under an inherited label") {
     // Counterpart to the IconButton guard: a control's own identity is its measure-policy class
     // (OutlinedTextFieldMeasurePolicy) even though its friendly label was inherited from the
     // enclosing Column. Raster matching keys off `component`, so the control still rasterises — the
@@ -977,17 +849,15 @@ class FigmaLayeredSvgTest {
     assertEquals(listOf("textField"), model.rasterTargets.map { it.nodeId })
   }
 
-  @Test
-  fun rootSvgRequestsGeometricPrecisionSoTextMatchesTheRender() {
+  test("root svg requests geometric precision so text matches the render") {
     // The default `text-rendering:auto` grid-fits glyphs to pixel boundaries in the browser, which
     // leaves a constant edge diff against the Skiko render on text-heavy previews. Pin the
     // `geometricPrecision` request on the root so every `<text>` rasterises at its exact metrics.
     val svg = render(layoutNode("Screen", 0, 0, 400, 800))
-    assertTrue(svg, svg.contains("""text-rendering="geometricPrecision""""))
+    assertTrue(svg.contains("""text-rendering="geometricPrecision""""), svg)
   }
 
-  @Test
-  fun spToPxAppliesDensityAndFontScale() {
+  test("sp to px applies density and font scale") {
     // sp text sizes as sp × density × fontScale; fontScale defaults to 1.0 (an un-scaled capture).
     assertEquals(32.0, FigmaSvgModel.spToPx("16.0sp", 2f)!!, 0.001)
     assertEquals(64.0, FigmaSvgModel.spToPx("16.0sp", 2f, 2f)!!, 0.001)
@@ -997,8 +867,7 @@ class FigmaLayeredSvgTest {
     assertEquals(48.0, FigmaSvgModel.lineHeightToPx("12.0sp", "16.0sp", 2f, 2f)!!, 0.001)
   }
 
-  @Test
-  fun nestingIsPreservedAsNestedGroups() {
+  test("nesting is preserved as nested groups") {
     val svg =
       render(
         layoutNode(
@@ -1020,8 +889,7 @@ class FigmaLayeredSvgTest {
     assertTrue(innerClose in (innerIdx + 1) until cardClose)
   }
 
-  @Test
-  fun backgroundTokenBecomesFilledRect() {
+  test("background token becomes filled rect") {
     val svg =
       render(
         layoutNode(
@@ -1037,8 +905,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("""fill="#6750A4""""))
   }
 
-  @Test
-  fun opaqueFillHasNoOpacityAttributeButTranslucentDoes() {
+  test("opaque fill has no opacity attribute but translucent does") {
     val opaque =
       render(
         layoutNode(
@@ -1065,8 +932,7 @@ class FigmaLayeredSvgTest {
     assertTrue(translucent.contains("fill-opacity"))
   }
 
-  @Test
-  fun borderTokenBecomesStroke() {
+  test("border token becomes stroke") {
     val svg =
       render(
         layoutNode(
@@ -1081,8 +947,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("""stroke="#000000""""))
   }
 
-  @Test
-  fun uniformCornerRadiusUsesRxRy() {
+  test("uniform corner radius uses rx ry") {
     val svg =
       render(
         layoutNode(
@@ -1098,8 +963,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("""ry="12""""))
   }
 
-  @Test
-  fun cornerRadiusScalesWithDensity() {
+  test("corner radius scales with density") {
     val svg =
       render(
         layoutNode(
@@ -1115,8 +979,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("""rx="16""""))
   }
 
-  @Test
-  fun aDefaultMinSizeGrowsTheDrawnShapeCenteredOnTheBounds() {
+  test("a default min size grows the drawn shape centered on the bounds") {
     // An M3 Badge with a single digit is *placed* in a narrow box (bounds 20×42) but its captured
     // `defaultMinSize` (42dp × 42dp here at density 1) is the box it draws its background circle
     // in,
@@ -1140,12 +1003,11 @@ class FigmaLayeredSvgTest {
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(badge)))
     // 42-wide circle centered on the bounds' centre (x=63) → x=42, width 42, max-radius (r=21).
-    assertTrue(svg, svg.contains("""x="42"""") && svg.contains("""width="42""""))
-    assertTrue("drawn as a full circle (r = size/2)", svg.contains("""rx="21""""))
+    assertTrue(svg.contains("""x="42"""") && svg.contains("""width="42""""), svg)
+    assertTrue(svg.contains("""rx="21""""), "drawn as a full circle (r = size/2)")
   }
 
-  @Test
-  fun aMinSizeWithinTheBoundsDoesNotGrowTheShape() {
+  test("a min size within the bounds does not grow the shape") {
     // A button / chip also carries a `defaultMinSize`, but its content already exceeds it, so the
     // min ≤ its placement bounds and the fill stays exactly at the bounds — no ballooning.
     val chip =
@@ -1164,12 +1026,11 @@ class FigmaLayeredSvgTest {
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(chip)))
     // bounds 189×84; minHeight 32 < 84 → no growth. Stays 189-wide at x=42, 84 tall.
-    assertTrue(svg, svg.contains("""x="42"""") && svg.contains("""width="189""""))
-    assertTrue("keeps its bounds height", svg.contains("""height="84""""))
+    assertTrue(svg.contains("""x="42"""") && svg.contains("""width="189""""), svg)
+    assertTrue(svg.contains("""height="84""""), "keeps its bounds height")
   }
 
-  @Test
-  fun aMeasuredSizeLargerThanBoundsGrowsTheFillClampedToTheParent() {
+  test("a measured size larger than bounds grows the fill clamped to the parent") {
     // A Wear `Button`/`Card` places its background across content + its own horizontal padding, so
     // the fill node's `bounds` (the inner content rect) is narrower than its measured `size`. The
     // export grows the fill to the measured size — clamped to the parent's placed bounds — centered
@@ -1192,12 +1053,11 @@ class FigmaLayeredSvgTest {
         children = listOf(pill),
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(box)))
-    assertTrue(svg, svg.contains("""x="16"""") && svg.contains("""width="134""""))
-    assertTrue("grown to the measured height too", svg.contains("""height="104""""))
+    assertTrue(svg.contains("""x="16"""") && svg.contains("""width="134""""), svg)
+    assertTrue(svg.contains("""height="104""""), "grown to the measured height too")
   }
 
-  @Test
-  fun aPollutedMeasuredSizeIsClampedToTheParentBounds() {
+  test("a polluted measured size is clamped to the parent bounds") {
     // A loosely-constrained node can report a `size` far larger than its real drawn extent (the
     // whole sandbox). Clamp to the parent's placed bounds so the fill never paints beyond it.
     val fill =
@@ -1217,11 +1077,10 @@ class FigmaLayeredSvgTest {
         children = listOf(fill),
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(box)))
-    assertTrue(svg, svg.contains("""width="134"""") && !svg.contains("""width="454""""))
+    assertTrue(svg.contains("""width="134"""") && !svg.contains("""width="454""""), svg)
   }
 
-  @Test
-  fun anOffCenterGrownFillIsClampedInsideTheParentNotCenteredOutOfIt() {
+  test("an off center grown fill is clamped inside the parent not centered out of it") {
     // The grown width is clamped to the parent, but the shape is centered on its own bounds — so a
     // fill whose bounds sit off-center in its parent must still not slide past the parent edge.
     // Parent x 0..100; child bounds x 0..40 (hard against the left), measured size 100 wide → grown
@@ -1246,12 +1105,11 @@ class FigmaLayeredSvgTest {
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(box)))
     // Grown to the parent width, pinned to the parent's left edge — never x="-30".
-    assertTrue(svg, svg.contains("""x="0"""") && svg.contains("""width="100""""))
-    assertFalse("must not be shifted left of the parent", svg.contains("""x="-"""))
+    assertTrue(svg.contains("""x="0"""") && svg.contains("""width="100""""), svg)
+    assertFalse(svg.contains("""x="-"""), "must not be shifted left of the parent")
   }
 
-  @Test
-  fun aRoundClipMasksTheTreeToTheFramesInscribedCircleAndCapsTheExtent() {
+  test("a round clip masks the tree to the frames inscribed circle and caps the extent") {
     // A round Wear device screen is rendered through Roborazzi's device crop — the frame is masked
     // to
     // its inscribed circle. The export must mask to the same circle (or its square full-frame
@@ -1289,17 +1147,16 @@ class FigmaLayeredSvgTest {
     // cropped its PNG to.
     assertEquals(384, model.width)
     assertEquals(384, model.height)
-    assertEquals("a mask-anchored canvas carries no margin", 0, model.padding)
+    assertEquals(0, model.padding, "a mask-anchored canvas carries no margin")
     val svg = FigmaLayeredSvg.render(model)
-    assertTrue("emits a clipPath circle", svg.contains("""<clipPath id="deviceRound"><circle"""))
+    assertTrue(svg.contains("""<clipPath id="deviceRound"><circle"""), "emits a clipPath circle")
     assertTrue(
-      "the tree group references the clip",
       svg.contains("""clip-path="url(#deviceRound)""""),
+      "the tree group references the clip",
     )
   }
 
-  @Test
-  fun aCapsuleClipMasksATallWearFrameToAVerticalStadium() {
+  test("a capsule clip masks a tall wear frame to a vertical stadium") {
     // A Wear scroll-SVG export grows the round face into a TALL frame so the whole
     // TransformingLazyColumn composes in one pass. Masking that to the inscribed circle would clip
     // the list to a lens, so a capsule (vertical stadium) clip is used instead: a top half-circle
@@ -1333,28 +1190,27 @@ class FigmaLayeredSvgTest {
     assertEquals(900, model.capsuleClip.height)
     assertEquals(192, model.capsuleClip.rx)
     // The plain round clip must NOT also be set — they are mutually exclusive.
-    assertNull("capsule and round clip are mutually exclusive", model.roundClip)
+    assertNull(model.roundClip, "capsule and round clip are mutually exclusive")
     // Extent is exactly the tall frame the stadium masks — no margin around it.
     assertEquals(384, model.width)
     assertEquals(900, model.height)
     assertEquals(0, model.padding)
     val svg = FigmaLayeredSvg.render(model)
     assertTrue(
-      "emits a rounded-rect clipPath",
       svg.contains("""<clipPath id="deviceRound"><rect""") && svg.contains("""rx="192""""),
+      "emits a rounded-rect clipPath",
     )
     assertTrue(
-      "the tree group references the clip",
       svg.contains("""clip-path="url(#deviceRound)""""),
+      "the tree group references the clip",
     )
     assertFalse(
-      "no circle clip for a capsule frame",
       svg.contains("""<clipPath id="deviceRound"><circle"""),
+      "no circle clip for a capsule frame",
     )
   }
 
-  @Test
-  fun aRoundClipOnATallFrameAutoSelectsTheCapsule() {
+  test("a round clip on a tall frame auto selects the capsule") {
     // The Wear scroll-SVG export grows the square watch face into a TALL frame and re-renders
     // through the always-on figma-svg extension, which passes `roundClip = isRound`. A round frame
     // that's taller than it is wide is the grown scroll frame, so `roundClip` alone must resolve to
@@ -1369,16 +1225,15 @@ class FigmaLayeredSvgTest {
         tokens = ComposeSemanticsTokens(backgroundColor = "#FF000000"),
       )
     val model = FigmaSvgModel.from(LayoutInspectorPayload(root), roundClip = true)
-    assertNotNull("tall round frame → capsule", model.capsuleClip)
-    assertNull("no circle on a tall round frame", model.roundClip)
+    assertNotNull(model.capsuleClip, "tall round frame → capsule")
+    assertNull(model.roundClip, "no circle on a tall round frame")
     assertEquals(192, model.capsuleClip!!.rx)
     val svg = FigmaLayeredSvg.render(model)
-    assertTrue("emits a rounded-rect clip", svg.contains("""<clipPath id="deviceRound"><rect"""))
-    assertFalse("no circle clip", svg.contains("""<clipPath id="deviceRound"><circle"""))
+    assertTrue(svg.contains("""<clipPath id="deviceRound"><rect"""), "emits a rounded-rect clip")
+    assertFalse(svg.contains("""<clipPath id="deviceRound"><circle"""), "no circle clip")
   }
 
-  @Test
-  fun capsuleClipTakesPrecedenceOverRoundClipWhenBothRequested() {
+  test("capsule clip takes precedence over round clip when both requested") {
     // A caller that flags a frame both round and tall-scroll gets the capsule — the tall-mode shape
     // wins so the grown list is never clipped to a lens.
     val root =
@@ -1392,12 +1247,11 @@ class FigmaLayeredSvgTest {
       )
     val model =
       FigmaSvgModel.from(LayoutInspectorPayload(root), roundClip = true, capsuleClip = true)
-    assertNotNull("capsule wins", model.capsuleClip)
-    assertNull("round clip suppressed", model.roundClip)
+    assertNotNull(model.capsuleClip, "capsule wins")
+    assertNull(model.roundClip, "round clip suppressed")
   }
 
-  @Test
-  fun curvedTextIsEmittedAsATextPathOnItsBaselineArc() {
+  test("curved text is emitted as a text path on its baseline arc") {
     // A Wear `TimeText` clock is laid out along an arc — captured as a curved-text run and rendered
     // as an SVG `<textPath>` on the baseline circle so it stays editable (not dropped, not a
     // raster).
@@ -1425,18 +1279,18 @@ class FigmaLayeredSvgTest {
           ),
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(node)))
-    assertTrue("emits a baseline arc path", svg.contains("""<path id="curve-c0" d="M """))
+    assertTrue(svg.contains("""<path id="curve-c0" d="M """), "emits a baseline arc path")
     assertTrue(
-      "draws an SVG arc (A) command",
       Regex("""d="M [\d.]+ [\d.]+ A 160""").containsMatchIn(svg),
+      "draws an SVG arc (A) command",
     )
     assertTrue(
-      "the text rides the path via <textPath>",
       svg.contains("""<textPath href="#curve-c0""""),
+      "the text rides the path via <textPath>",
     )
-    assertTrue("carries the clock string", svg.contains(">10:10</textPath>"))
-    assertTrue("emits the captured weight", svg.contains("""font-weight="600""""))
-    assertTrue("drops the ARGB alpha for the SVG fill", svg.contains("""fill="#C6C6C7""""))
+    assertTrue(svg.contains(">10:10</textPath>"), "carries the clock string")
+    assertTrue(svg.contains("""font-weight="600""""), "emits the captured weight")
+    assertTrue(svg.contains("""fill="#C6C6C7""""), "drops the ARGB alpha for the SVG fill")
   }
 
   /**
@@ -1446,8 +1300,7 @@ class FigmaLayeredSvgTest {
    * family, mapped through the same `familyOverrides` the straight runs use, is what the embedded
    * `@font-face` declares.
    */
-  @Test
-  fun curvedTextNamesTheFamilyItsEmbeddedFaceDeclares() {
+  test("curved text names the family its embedded face declares") {
     val svg =
       FigmaLayeredSvg.render(
         FigmaSvgModel.from(LayoutInspectorPayload(clockNode(fontFamily = "/fonts/RobotoFlex.ttf"))),
@@ -1457,14 +1310,13 @@ class FigmaLayeredSvgTest {
       )
 
     assertTrue(
-      "the curved run names the embedded face, not the document default",
       svg.contains("""<text font-size="30" font-family="Roboto Flex""""),
+      "the curved run names the embedded face, not the document default",
     )
   }
 
   /** An unbacked family still gets the style-correct generic a straight run would get. */
-  @Test
-  fun curvedTextWithNoEmbeddedFaceCarriesAGenericFallback() {
+  test("curved text with no embedded face carries a generic fallback") {
     val svg =
       FigmaLayeredSvg.render(
         FigmaSvgModel.from(LayoutInspectorPayload(clockNode(fontFamily = "Roboto Flex"))),
@@ -1473,8 +1325,8 @@ class FigmaLayeredSvgTest {
     // The multi-word face is CSS-quoted so the family list parses, and those quotes are then XML
     // attribute-escaped like any other.
     assertTrue(
-      "falls back to sans-serif rather than the viewer's default serif",
       svg.contains("""font-family="&apos;Roboto Flex&apos;, sans-serif""""),
+      "falls back to sans-serif rather than the viewer's default serif",
     )
   }
 
@@ -1482,44 +1334,17 @@ class FigmaLayeredSvgTest {
    * A capture that predates the field (or simply could not name the face) must export exactly as it
    * did before: no `font-family` on the run, so it inherits the document family.
    */
-  @Test
-  fun curvedTextWithNoCapturedFamilyStillInherits() {
+  test("curved text with no captured family still inherits") {
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(clockNode())))
 
-    assertTrue("emits the run", svg.contains("""<textPath href="#curve-c0""""))
+    assertTrue(svg.contains("""<textPath href="#curve-c0""""), "emits the run")
     assertFalse(
-      "no family pinned on the run",
       Regex("""<text font-size="30"[^>]*font-family""").containsMatchIn(svg),
+      "no family pinned on the run",
     )
   }
 
-  /** A Wear `TimeText` clock on a top-centred arc: centre (192,192), radius 160, ~28° at 270°. */
-  private fun clockNode(fontFamily: String? = null) =
-    LayoutInspectorNode(
-      nodeId = "clock",
-      component = "CurvedLayoutKt",
-      bounds = bounds(0, 0, 384, 384),
-      size = LayoutInspectorSize(384, 384),
-      curvedTexts =
-        listOf(
-          LayoutInspectorCurvedText(
-            text = "10:10",
-            centerXPx = 192.0,
-            centerYPx = 192.0,
-            radiusPx = 160.0,
-            startAngleRadians = 4.4652,
-            sweepRadians = 0.4944,
-            clockwise = true,
-            fontSizePx = 30.0,
-            fontWeight = 600,
-            colorArgb = "#FFC6C6C7",
-            fontFamily = fontFamily,
-          ),
-        ),
-    )
-
-  @Test
-  fun twoCurvedLayoutsWithTheSameNameGetDistinctPathIds() {
+  test("two curved layouts with the same name get distinct path ids") {
     // Duplicate SVG ids make a `<textPath href>` resolve to the first matching path, so two
     // same-named `CurvedLayout`s (a top TimeText + a bottom curved label) must not collide. A
     // document-wide sequence keeps every arc id unique.
@@ -1553,12 +1378,11 @@ class FigmaLayeredSvgTest {
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(root)))
     val ids = Regex("""<path id="(curve-c\d+)"""").findAll(svg).map { it.groupValues[1] }.toList()
-    assertEquals("one path id per curved run", 2, ids.size)
-    assertEquals("the two path ids are distinct", ids.size, ids.toSet().size)
+    assertEquals(2, ids.size, "one path id per curved run")
+    assertEquals(ids.size, ids.toSet().size, "the two path ids are distinct")
   }
 
-  @Test
-  fun withoutRoundClipTheExportStaysSquareAndUncapped() {
+  test("without round clip the export stays square and uncapped") {
     // The default (non-round) export must be unchanged: no clip, and the canvas still grows to the
     // full content extent so a normal sticker isn't wrongly clipped or cropped.
     val root =
@@ -1571,14 +1395,13 @@ class FigmaLayeredSvgTest {
         tokens = ComposeSemanticsTokens(backgroundColor = "#FF000000"),
       )
     val model = FigmaSvgModel.from(LayoutInspectorPayload(root))
-    assertNull("no round clip by default", model.roundClip)
+    assertNull(model.roundClip, "no round clip by default")
     val svg = FigmaLayeredSvg.render(model)
-    assertFalse("no clipPath emitted", svg.contains("clipPath"))
-    assertFalse("no clip-path attr on the tree", svg.contains("clip-path"))
+    assertFalse(svg.contains("clipPath"), "no clipPath emitted")
+    assertFalse(svg.contains("clip-path"), "no clip-path attr on the tree")
   }
 
-  @Test
-  fun aPaintFillWhosePainterIsNotAColorPainterRastersFromTheFrameInHybridMode() {
+  test("a paint fill whose painter is not a color painter rasters from the frame in hybrid mode") {
     // Wear `SwitchButton`/list `Card` fill their container via `Modifier.paint(painter)` where the
     // painter is a component-private `Painter` (an animated colour painter, a `BackgroundPainter`),
     // NOT a plain `ColorPainter` — so the token resolver can't read a flat colour and the fill
@@ -1608,17 +1431,16 @@ class FigmaLayeredSvgTest {
       FigmaLayeredSvg.render(
         FigmaSvgModel.from(LayoutInspectorPayload(node), captureCanvasDraws = true),
       )
-    assertTrue("unresolved paint fill must raster as an <image>", svg.contains("<image "))
+    assertTrue(svg.contains("<image "), "unresolved paint fill must raster as an <image>")
     // Cropped to the paint modifier's drawn region (the full pill), not the inner content bounds.
     assertTrue(
-      "image spans the painted region",
       svg.contains("""width="187"""") && svg.contains("""height="104""""),
+      "image spans the painted region",
     )
-    assertFalse("the subtree is dropped, so no child group survives", svg.contains(">Label<"))
+    assertFalse(svg.contains(">Label<"), "the subtree is dropped, so no child group survives")
   }
 
-  @Test
-  fun aBrushBackgroundRastersTheCompleteLayerInHybridMode() {
+  test("a brush background rasters the complete layer in hybrid mode") {
     val node =
       LayoutInspectorNode(
         nodeId = "gradient",
@@ -1651,16 +1473,15 @@ class FigmaLayeredSvgTest {
         FigmaSvgModel.from(LayoutInspectorPayload(node), captureCanvasDraws = true),
       )
 
-    assertTrue("the gradient layer must survive as rendered pixels", svg.contains("<image "))
+    assertTrue(svg.contains("<image "), "the gradient layer must survive as rendered pixels")
     assertTrue(svg.contains("""x="12" y="20" width="200" height="48""""))
     assertFalse(
-      "the composited raster already contains descendants, so they must not be drawn twice",
       svg.contains("""id="GradientLabel""""),
+      "the composited raster already contains descendants, so they must not be drawn twice",
     )
   }
 
-  @Test
-  fun aCoil3AsyncImageContentPainterRastersFromTheFrameInHybridMode() {
+  test("a coil3 async image content painter rasters from the frame in hybrid mode") {
     // Coil 3's `AsyncImage` draws through its own `ContentPainterElement` (inspector name
     // `content`, carrying `request`/`imageLoader` but no `painter` property) on a `Layout` whose
     // measure policy is a lambda in coil's `internal/utils.kt` — so the node's component reads
@@ -1691,15 +1512,14 @@ class FigmaLayeredSvgTest {
       FigmaLayeredSvg.render(
         FigmaSvgModel.from(LayoutInspectorPayload(node), captureCanvasDraws = true),
       )
-    assertTrue("a Coil content painter must raster as an <image>", svg.contains("<image "))
+    assertTrue(svg.contains("<image "), "a Coil content painter must raster as an <image>")
     assertTrue(
-      "image spans the photo box",
       svg.contains("""width="630"""") && svg.contains("""height="630""""),
+      "image spans the photo box",
     )
   }
 
-  @Test
-  fun aCoil2ContentPainterModifierClassNameFallbackRastersInHybridMode() {
+  test("a coil2 content painter modifier class name fallback rasters in hybrid mode") {
     // Coil 2's `ContentPainterModifier` names itself via `debugInspectorInfo`, which is compiled
     // out of release artifacts — so the capture falls back to the element's class name. That
     // spelling must raster the same way as Coil 3's `content`.
@@ -1722,11 +1542,10 @@ class FigmaLayeredSvgTest {
       FigmaLayeredSvg.render(
         FigmaSvgModel.from(LayoutInspectorPayload(node), captureCanvasDraws = true),
       )
-    assertTrue("a Coil 2 content painter must raster as an <image>", svg.contains("<image "))
+    assertTrue(svg.contains("<image "), "a Coil 2 content painter must raster as an <image>")
   }
 
-  @Test
-  fun aCoilContentPainterStaysAGroupInVectorOnlyMode() {
+  test("a coil content painter stays a group in vector only mode") {
     // With no frame to crop from (vector-only export) there are no pixels to recover — the node
     // must fall through to a plain group exactly as before, not emit an <image> with a dangling
     // href.
@@ -1746,11 +1565,10 @@ class FigmaLayeredSvgTest {
           ),
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(node)))
-    assertFalse("vector-only export must not reference a raster", svg.contains("<image "))
+    assertFalse(svg.contains("<image "), "vector-only export must not reference a raster")
   }
 
-  @Test
-  fun aColorPainterFillWithAColorFilterRastersBecauseTheTintCannotVectorise() {
+  test("a color painter fill with a color filter rasters because the tint cannot vectorise") {
     // `Modifier.paint(ColorPainter(...), colorFilter = tint(...))` stringifies its painter as
     // `ColorPainter(...)`, but the resolver leaves `backgroundColor` null because the re-tint can't
     // collapse to a flat token. That (visible) fill must still fall to the frame raster — the
@@ -1779,13 +1597,12 @@ class FigmaLayeredSvgTest {
         FigmaSvgModel.from(LayoutInspectorPayload(node), captureCanvasDraws = true),
       )
     assertTrue(
-      "a colour-filtered ColorPainter fill must raster from the frame",
       svg.contains("<image "),
+      "a colour-filtered ColorPainter fill must raster from the frame",
     )
   }
 
-  @Test
-  fun aTransparentColorPainterFillWithoutAFilterDoesNotRaster() {
+  test("a transparent color painter fill without a filter does not raster") {
     // A `ColorPainter` that resolved to nothing because it's fully transparent (no filter) has no
     // visible pixels to recover — it must NOT raster, or an invisible fill would bake an opaque
     // crop.
@@ -1811,11 +1628,10 @@ class FigmaLayeredSvgTest {
       FigmaLayeredSvg.render(
         FigmaSvgModel.from(LayoutInspectorPayload(node), captureCanvasDraws = true),
       )
-    assertFalse("a transparent unfiltered ColorPainter must not raster", svg.contains("<image "))
+    assertFalse(svg.contains("<image "), "a transparent unfiltered ColorPainter must not raster")
   }
 
-  @Test
-  fun aPlainColorPainterFillStaysVectorAndDoesNotRaster() {
+  test("a plain color painter fill stays vector and does not raster") {
     // The one painter we CAN vectorise — a solid `ColorPainter` — must still resolve to a flat fill
     // rect even in hybrid mode; it must NOT fall to the frame-raster path.
     val node =
@@ -1831,12 +1647,11 @@ class FigmaLayeredSvgTest {
       FigmaLayeredSvg.render(
         FigmaSvgModel.from(LayoutInspectorPayload(node), captureCanvasDraws = true),
       )
-    assertTrue("a solid fill stays a vector rect", svg.contains("""fill="#332E3C""""))
-    assertFalse("a resolvable fill must not raster", svg.contains("<image "))
+    assertTrue(svg.contains("""fill="#332E3C""""), "a solid fill stays a vector rect")
+    assertFalse(svg.contains("<image "), "a resolvable fill must not raster")
   }
 
-  @Test
-  fun anUnvectorizablePaintFillStaysVectorOnlyOutsideHybridMode() {
+  test("an unvectorizable paint fill stays vector only outside hybrid mode") {
     // Without a frame to crop from (vector-only export) there's nothing to raster, so an unresolved
     // paint fill can't be recovered — the node stays a (fill-less) group rather than emitting a
     // dangling `<image>` ref. The raster fallback is strictly a hybrid-mode affordance.
@@ -1856,11 +1671,10 @@ class FigmaLayeredSvgTest {
           ),
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(node)))
-    assertFalse("vector-only export must not emit an <image>", svg.contains("<image "))
+    assertFalse(svg.contains("<image "), "vector-only export must not emit an <image>")
   }
 
-  @Test
-  fun aTouchTargetInflatedFillDoesNotGrowToItsMeasuredSize() {
+  test("a touch target inflated fill does not grow to its measured size") {
     // Every M3 `Button`/`IconButton` fills via a `BackgroundElement` on a node that also carries
     // `Modifier.minimumInteractiveComponentSize()`. That modifier inflates the measured `size` up
     // to
@@ -1889,13 +1703,12 @@ class FigmaLayeredSvgTest {
         children = listOf(fill),
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(root)))
-    assertTrue("fill stays at its visual bounds height", svg.contains("""height="80""""))
-    assertTrue("fill stays at its visual y", svg.contains("""y="8""""))
-    assertFalse("fill must not grow to the touch-target height", svg.contains("""height="96""""))
+    assertTrue(svg.contains("""height="80""""), "fill stays at its visual bounds height")
+    assertTrue(svg.contains("""y="8""""), "fill stays at its visual y")
+    assertFalse(svg.contains("""height="96""""), "fill must not grow to the touch-target height")
   }
 
-  @Test
-  fun aFullyTransparentBorderEmitsNoStroke() {
+  test("a fully transparent border emits no stroke") {
     // A `Switch` on-track carries `borderColor` at alpha 0 — an invisible outline. It must not emit
     // a stroke (nor inset the fill for a stroke that never paints).
     val svg =
@@ -1915,13 +1728,12 @@ class FigmaLayeredSvgTest {
         ),
         density = 2f,
       )
-    assertTrue("no stroke for a transparent border", !svg.contains("stroke="))
+    assertTrue(!svg.contains("stroke="), "no stroke for a transparent border")
     // The fill keeps its full bounds (no stroke-inset): a 100-wide rect at x=0.
     assertTrue(svg.contains("""width="100""""))
   }
 
-  @Test
-  fun borderWidthTokenSetsTheStrokeWidthScaledByDensity() {
+  test("border width token sets the stroke width scaled by density") {
     // An off-state `Switch` track is a 2dp outline, not a 1dp hairline. The captured `borderWidth`
     // sets the stroke width (dp × density) instead of the hardcoded 1dp fallback.
     val svg =
@@ -1936,11 +1748,10 @@ class FigmaLayeredSvgTest {
         ),
         density = 2f,
       )
-    assertTrue("stroke width is 2dp × density 2 = 4", svg.contains("""stroke-width="4""""))
+    assertTrue(svg.contains("""stroke-width="4""""), "stroke width is 2dp × density 2 = 4")
   }
 
-  @Test
-  fun aBorderWithoutACapturedWidthFallsBackToADensityHairline() {
+  test("a border without a captured width falls back to a density hairline") {
     val svg =
       render(
         layoutNode(
@@ -1954,11 +1765,10 @@ class FigmaLayeredSvgTest {
         density = 2f,
       )
     // No borderWidth → 1dp hairline scaled by density (2).
-    assertTrue("hairline falls back to 1dp × density", svg.contains("""stroke-width="2""""))
+    assertTrue(svg.contains("""stroke-width="2""""), "hairline falls back to 1dp × density")
   }
 
-  @Test
-  fun shadowElevationBecomesADropShadowFilterScaledByDensity() {
+  test("shadow elevation becomes a drop shadow filter scaled by density") {
     // A `Surface`/`Card`/`FAB` reports `elevation` (dp); the export emits a `feDropShadow` def and
     // filters the elevated group so it casts its Material drop shadow. Elevation → px scales by
     // density: 6dp at density 2 → a 12px filter id.
@@ -1974,16 +1784,15 @@ class FigmaLayeredSvgTest {
         ),
         density = 2f,
       )
-    assertTrue("a drop-shadow filter is defined", svg.contains("<feDropShadow"))
-    assertTrue("the filter id scales with density (6dp × 2)", svg.contains("""id="shadow-12""""))
+    assertTrue(svg.contains("<feDropShadow"), "a drop-shadow filter is defined")
+    assertTrue(svg.contains("""id="shadow-12""""), "the filter id scales with density (6dp × 2)")
     assertTrue(
-      "the elevated group references the filter",
       svg.contains("""filter="url(#shadow-12)""""),
+      "the elevated group references the filter",
     )
   }
 
-  @Test
-  fun noElevationEmitsNoShadowFilter() {
+  test("no elevation emits no shadow filter") {
     val svg =
       render(
         layoutNode(
@@ -1995,12 +1804,11 @@ class FigmaLayeredSvgTest {
           tokens = ComposeSemanticsTokens(backgroundColor = "#FF6750A4"),
         ),
       )
-    assertTrue("no shadow filter without elevation", !svg.contains("feDropShadow"))
+    assertTrue(!svg.contains("feDropShadow"), "no shadow filter without elevation")
     assertTrue(!svg.contains("filter=\"url(#shadow"))
   }
 
-  @Test
-  fun graphicsLayerOpacityAppliesToTheWholeSvgGroup() {
+  test("graphics layer opacity applies to the whole svg group") {
     val svg =
       render(
         layoutNode(
@@ -2025,13 +1833,12 @@ class FigmaLayeredSvgTest {
       )
 
     assertTrue(
-      "opacity belongs on the parent group so it affects fill and descendants",
       svg.contains("""<g id="FadingButton" opacity="0.25">"""),
+      "opacity belongs on the parent group so it affects fill and descendants",
     )
   }
 
-  @Test
-  fun graphicsLayerAfterBackgroundNestsOnlyTheInnerContent() {
+  test("graphics layer after background nests only the inner content") {
     val svg =
       render(
         layoutNode(
@@ -2066,16 +1873,15 @@ class FigmaLayeredSvgTest {
     val shapeIndex = svg.indexOf("""fill="#6750A4"""")
     val innerOpacityIndex = svg.indexOf("""<g opacity="0.25">""")
     val labelIndex = svg.indexOf("""id="Label"""")
-    assertTrue("the background must stay outside the opacity group", shapeIndex < innerOpacityIndex)
+    assertTrue(shapeIndex < innerOpacityIndex, "the background must stay outside the opacity group")
     assertTrue(
-      "the content must be nested inside the opacity group",
       innerOpacityIndex < labelIndex,
+      "the content must be nested inside the opacity group",
     )
     assertFalse(svg.contains("""id="FadingButton" opacity="0.25""""))
   }
 
-  @Test
-  fun finalFrameRasterDoesNotReapplyLocalOrAncestorOpacity() {
+  test("final frame raster does not reapply local or ancestor opacity") {
     val node =
       layoutNode(
         "FadingContainer",
@@ -2100,8 +1906,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("<image "))
   }
 
-  @Test
-  fun rawPixelCornerRadiusRendersRoundedRectWithoutDensityScaling() {
+  test("raw pixel corner radius renders rounded rect without density scaling") {
     // `RoundedCornerShape(20f)` rides on `cornerRadiusPx` (not the dp `cornerRadius`) and is
     // already
     // in layer-space pixels — so it renders at 20, not 20*density, even at density 2.
@@ -2121,8 +1926,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("""ry="20""""))
   }
 
-  @Test
-  fun nonUniformPxCornersBecomeAPath() {
+  test("non uniform px corners become a path") {
     val svg =
       render(
         layoutNode(
@@ -2142,8 +1946,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains(" A")) // arc commands for the rounded corners
   }
 
-  @Test
-  fun dpCornerRadiusWinsOverPxWhenBothPresent() {
+  test("dp corner radius wins over px when both present") {
     // Defensive: a shape resolvable to dp keeps the dp path (density-scaled), never the px
     // fallback.
     val svg =
@@ -2167,8 +1970,7 @@ class FigmaLayeredSvgTest {
     assertFalse(svg.contains("""rx="20""""))
   }
 
-  @Test
-  fun nonUniformCornersBecomeAPath() {
+  test("non uniform corners become a path") {
     val svg =
       render(
         layoutNode(
@@ -2188,8 +1990,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains(" A")) // arc commands for the rounded corners
   }
 
-  @Test
-  fun circleShapeIsDrawnWithHalfMinSideRadius() {
+  test("circle shape is drawn with half min side radius") {
     val svg =
       render(
         layoutNode(
@@ -2204,8 +2005,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("""rx="24""""))
   }
 
-  @Test
-  fun cutCornerShapeChamfersInsteadOfRounding() {
+  test("cut corner shape chamfers instead of rounding") {
     // A CutCornerShape reports its corner size on `cornerRadius` plus `shape="cut"`; the export
     // must
     // bevel (straight line segments) rather than round (arcs) or drop to a rounded/sharp rect.
@@ -2226,13 +2026,12 @@ class FigmaLayeredSvgTest {
         ),
       )
     assertTrue(svg.contains("<path"))
-    assertTrue("chamfers are straight line segments", svg.contains(" L"))
-    assertFalse("no arc commands for a cut corner", svg.contains(" A"))
-    assertFalse("a cut corner is never a rounded <rect rx>", svg.contains("rx="))
+    assertTrue(svg.contains(" L"), "chamfers are straight line segments")
+    assertFalse(svg.contains(" A"), "no arc commands for a cut corner")
+    assertFalse(svg.contains("rx="), "a cut corner is never a rounded <rect rx>")
   }
 
-  @Test
-  fun rawPixelCutCornerChamfers() {
+  test("raw pixel cut corner chamfers") {
     // A CutCornerShape(<px>f) rides on `cornerRadiusPx` + `shape="cut"` — same chamfer, no density.
     val svg =
       render(
@@ -2255,11 +2054,10 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains(" L"))
     assertFalse(svg.contains(" A"))
     // Raw px: the chamfer point is at x=20 (top-left ends where the top edge starts), not 40.
-    assertTrue("px chamfer uses raw pixels, no density scaling", svg.contains("M20"))
+    assertTrue(svg.contains("M20"), "px chamfer uses raw pixels, no density scaling")
   }
 
-  @Test
-  fun textNodeIsMatchedByBoundsAndEmittedAsEditableText() {
+  test("text node is matched by bounds and emitted as editable text") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 8, 8, 192, 40)))
     val semantics =
@@ -2289,8 +2087,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("""fill="#202020""""))
   }
 
-  @Test
-  fun renderedTextLayoutWinsOverPlainSemanticsText() {
+  test("rendered text layout wins over plain semantics text") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 8, 8, 192, 40)))
     val semantics =
@@ -2315,8 +2112,7 @@ class FigmaLayeredSvgTest {
     assertFalse(svg.contains("Accessibility copy"))
   }
 
-  @Test
-  fun modifierTextWinsWhenOnlyPlainSemanticsTextRemains() {
+  test("modifier text wins when only plain semantics text remains") {
     val layout =
       layoutNode(
         "Screen",
@@ -2363,8 +2159,7 @@ class FigmaLayeredSvgTest {
     assertFalse(svg.contains("Accessibility copy"))
   }
 
-  @Test
-  fun accessibilityOnlyParentTextIsNotPaintedOverVisualChild() {
+  test("accessibility only parent text is not painted over visual child") {
     val layout =
       layoutNode(
         "Screen",
@@ -2428,8 +2223,7 @@ class FigmaLayeredSvgTest {
    * paragraph's layout bounds, so a `Modifier.fillMaxWidth()` heading drifted hard left of where
    * the PNG drew it. The resolved alignment now rides the capture and drives the anchor.
    */
-  @Test
-  fun centeredSingleLineTextIsAnchoredAtTheMiddleOfItsParagraphBox() {
+  test("centered single line text is anchored at the middle of its paragraph box") {
     val layout =
       layoutNode("Card", 0, 0, 200, 100, children = listOf(layoutNode("Text", 20, 8, 180, 40)))
     val semantics =
@@ -2448,14 +2242,13 @@ class FigmaLayeredSvgTest {
       )
     val svg = render(layout, semantics = semantics)
     assertWellFormedXml(svg)
-    assertTrue("centred text needs a middle anchor", svg.contains("""text-anchor="middle""""))
+    assertTrue(svg.contains("""text-anchor="middle""""), "centred text needs a middle anchor")
     // Midpoint of the paragraph box (20..180), not its left edge.
-    assertTrue("anchor x is the box midpoint", svg.contains("""<text x="100""""))
-    assertFalse("must not stay pinned to the box start", svg.contains("""<text x="20""""))
+    assertTrue(svg.contains("""<text x="100""""), "anchor x is the box midpoint")
+    assertFalse(svg.contains("""<text x="20""""), "must not stay pinned to the box start")
   }
 
-  @Test
-  fun rightAlignedSingleLineTextIsAnchoredAtTheEndOfItsParagraphBox() {
+  test("right aligned single line text is anchored at the end of its paragraph box") {
     val layout =
       layoutNode("Row", 0, 0, 200, 100, children = listOf(layoutNode("Text", 20, 8, 180, 40)))
     val semantics =
@@ -2482,8 +2275,7 @@ class FigmaLayeredSvgTest {
    * `start`/`end` are logical: Compose puts `end` at the LEFT edge under RTL. Anchoring it right
    * regardless would mirror `ar` / `ar-XB` renders to the wrong side of the paragraph box.
    */
-  @Test
-  fun logicalAlignmentsAreResolvedAgainstTheCapturedLayoutDirection() {
+  test("logical alignments are resolved against the captured layout direction") {
     fun svgFor(align: String, direction: String?): String {
       val layout =
         layoutNode("Row", 0, 0, 200, 100, children = listOf(layoutNode("Text", 20, 8, 180, 40)))
@@ -2511,11 +2303,11 @@ class FigmaLayeredSvgTest {
 
     // RTL: end → left edge, start → right edge.
     svgFor("end", "rtl").let {
-      assertFalse("RTL end must not anchor right", it.contains("text-anchor="))
+      assertFalse(it.contains("text-anchor="), "RTL end must not anchor right")
       assertTrue(it.contains("""<text x="20""""))
     }
     svgFor("start", "rtl").let {
-      assertTrue("RTL start anchors at the right edge", it.contains("""text-anchor="end""""))
+      assertTrue(it.contains("""text-anchor="end""""), "RTL start anchors at the right edge")
       assertTrue(it.contains("""<text x="180""""))
     }
     // LTR (and an absent direction, which defaults to LTR) keeps the natural mapping.
@@ -2536,8 +2328,7 @@ class FigmaLayeredSvgTest {
     }
   }
 
-  @Test
-  fun unalignedTextKeepsItsHistoricalLeftAnchor() {
+  test("unaligned text keeps its historical left anchor") {
     val layout =
       layoutNode("Row", 0, 0, 200, 100, children = listOf(layoutNode("Text", 20, 8, 180, 40)))
     val semantics =
@@ -2555,7 +2346,7 @@ class FigmaLayeredSvgTest {
           ),
       )
     val svg = render(layout, semantics = semantics)
-    assertFalse("no alignment captured ⇒ no anchor attribute", svg.contains("text-anchor="))
+    assertFalse(svg.contains("text-anchor="), "no alignment captured ⇒ no anchor attribute")
     assertTrue(svg.contains("""<text x="20""""))
   }
 
@@ -2564,8 +2355,7 @@ class FigmaLayeredSvgTest {
    * so a preview whose PNG is opaque exported onto transparency. A maskless preview now paints its
    * frame as the bottom layer.
    */
-  @Test
-  fun aPreviewBackgroundIsPaintedAsTheBottomLayer() {
+  test("a preview background is painted as the bottom layer") {
     val layout =
       layoutNode(
         "Screen",
@@ -2587,15 +2377,15 @@ class FigmaLayeredSvgTest {
       )
     val model =
       FigmaSvgModel.from(layout = LayoutInspectorPayload(layout), deviceBackground = "#FF000000")
-    assertNotNull("the opted-in background reaches the model", model.deviceBackground)
-    assertNotNull("a maskless preview gets a frame rect to fill", model.backgroundRect)
+    assertNotNull(model.deviceBackground, "the opted-in background reaches the model")
+    assertNotNull(model.backgroundRect, "a maskless preview gets a frame rect to fill")
     val svg = FigmaLayeredSvg.render(model)
     assertWellFormedXml(svg)
-    assertTrue("background rect is emitted", svg.contains("""<rect x="10" y="10""""))
+    assertTrue(svg.contains("""<rect x="10" y="10""""), "background rect is emitted")
     assertTrue(svg.contains("""fill="#000000""""))
     assertTrue(
-      "background must be drawn before the content it sits behind",
       svg.indexOf("""fill="#000000"""") < svg.indexOf("""fill="#6750A4""""),
+      "background must be drawn before the content it sits behind",
     )
   }
 
@@ -2605,8 +2395,7 @@ class FigmaLayeredSvgTest {
    * of the SVG stayed transparent while the PNG filled the whole crop. When the render's frame size
    * is known, the background must cover that whole crop, not the shrink-wrapped drawn content.
    */
-  @Test
-  fun aThinChildDoesNotShrinkWrapTheShowBackgroundFillWhenTheFrameSizeIsKnown() {
+  test("a thin child does not shrink wrap the show background fill when the frame size is known") {
     // Root Box is 263×26; the only painting child is a 1dp divider centred vertically.
     val layout =
       layoutNode(
@@ -2635,21 +2424,21 @@ class FigmaLayeredSvgTest {
         frameHeightPx = 26,
       )
     val rect = model.backgroundRect
-    assertNotNull("a maskless preview gets a frame rect to fill", rect)
-    assertEquals("background fills the full crop width", 0, rect!!.x)
-    assertEquals("background fills the full crop height", 0, rect.y)
+    assertNotNull(rect, "a maskless preview gets a frame rect to fill")
+    assertEquals(0, rect!!.x, "background fills the full crop width")
+    assertEquals(0, rect.y, "background fills the full crop height")
     assertEquals(263, rect.width)
     assertEquals(26, rect.height)
     // The canvas must contain the full background crop, not shrink-wrap to the thin divider — and
     // with the frame size known it IS the crop, so the SVG matches its paired PNG exactly.
     assertEquals(263, model.width)
     assertEquals(26, model.height)
-    assertEquals("a frame-anchored canvas carries no margin", 0, model.padding)
+    assertEquals(0, model.padding, "a frame-anchored canvas carries no margin")
     val svg = FigmaLayeredSvg.render(model)
     assertWellFormedXml(svg)
     assertTrue(
-      "the full-crop dark background rect is emitted",
       svg.contains("""<rect x="0" y="0" width="263" height="26" fill="#1C1B1F""""),
+      "the full-crop dark background rect is emitted",
     )
   }
 
@@ -2657,8 +2446,7 @@ class FigmaLayeredSvgTest {
    * Without a known frame size (the vector-only path — e.g. #2884's synthetic model) the background
    * still sizes from the drawn-content extent, so that regression guard keeps holding.
    */
-  @Test
-  fun withNoFrameSizeTheShowBackgroundFillStillSizesFromTheDrawnExtent() {
+  test("with no frame size the show background fill still sizes from the drawn extent") {
     val layout =
       layoutNode(
         "Screen",
@@ -2701,8 +2489,7 @@ class FigmaLayeredSvgTest {
    * retained drawing that overhangs is cropped at the frame edge exactly as the render cropped it,
    * and the background still covers every pixel of the result.
    */
-  @Test
-  fun aShowBackgroundFillCoversTheFrameTheRenderCaptured() {
+  test("a show background fill covers the frame the render captured") {
     val layout =
       layoutNode(
         "Box",
@@ -2752,8 +2539,9 @@ class FigmaLayeredSvgTest {
    * where the snapshot put it. Before this the canvas shrink-wrapped to the drawn extent plus a
    * fixed 16px margin, which is smaller than the frame by however much padding the sticker carried.
    */
-  @Test
-  fun aKnownFrameSizeAnchorsTheCanvasToTheFrameRatherThanShrinkWrappingTheContent() {
+  test(
+    "a known frame size anchors the canvas to the frame rather than shrink wrapping the content",
+  ) {
     // A 300×210 frame whose only drawn layer is a 216×105 capsule inset at (42, 53).
     val layout =
       layoutNode(
@@ -2780,10 +2568,10 @@ class FigmaLayeredSvgTest {
         frameWidthPx = 300,
         frameHeightPx = 210,
       )
-    assertEquals("canvas width is the captured frame", 300, model.width)
-    assertEquals("canvas height is the captured frame", 210, model.height)
+    assertEquals(300, model.width, "canvas width is the captured frame")
+    assertEquals(210, model.height, "canvas height is the captured frame")
     assertEquals(0, model.padding)
-    assertEquals("no shift: frame coordinates are canvas coordinates", 0, model.tx)
+    assertEquals(0, model.tx, "no shift: frame coordinates are canvas coordinates")
     assertEquals(0, model.ty)
     val svg = FigmaLayeredSvg.render(model)
     assertWellFormedXml(svg)
@@ -2796,8 +2584,7 @@ class FigmaLayeredSvgTest {
    * The frameless (vector-only / synthetic) path has no raster to agree with, so it keeps the
    * padded shrink-wrapped canvas.
    */
-  @Test
-  fun withNoFrameSizeTheCanvasStillShrinkWrapsWithItsMargin() {
+  test("with no frame size the canvas still shrink wraps with its margin") {
     val layout =
       layoutNode(
         "Root",
@@ -2823,8 +2610,7 @@ class FigmaLayeredSvgTest {
     assertEquals(FigmaSvgModel.DEFAULT_PADDING, model.padding)
   }
 
-  @Test
-  fun aRoundDeviceStillPaintsItsBackgroundAsTheMaskShapeNotARect() {
+  test("a round device still paints its background as the mask shape not a rect") {
     val layout = layoutNode("Screen", 0, 0, 384, 384)
     val model =
       FigmaSvgModel.from(
@@ -2833,21 +2619,19 @@ class FigmaLayeredSvgTest {
         deviceBackground = "#FF000000",
       )
     assertNotNull(model.roundClip)
-    assertNull("a masked frame uses the mask shape, not a rect", model.backgroundRect)
+    assertNull(model.backgroundRect, "a masked frame uses the mask shape, not a rect")
     val svg = FigmaLayeredSvg.render(model)
     assertTrue(svg.contains("""<circle cx="192" cy="192" r="192" fill="#000000""""))
   }
 
-  @Test
-  fun withNoOptedInBackgroundTheExportStaysTransparent() {
+  test("with no opted in background the export stays transparent") {
     val layout = layoutNode("Card", 0, 0, 100, 60)
     val model = FigmaSvgModel.from(LayoutInspectorPayload(layout))
     assertNull(model.deviceBackground)
     assertNull(model.backgroundRect)
   }
 
-  @Test
-  fun capturedLetterSpacingIsEmittedSoGlyphAdvancesMatchTheRender() {
+  test("captured letter spacing is emitted so glyph advances match the render") {
     // A tracked run (Material label/body text carries 0.1–0.5sp) must emit SVG `letter-spacing`,
     // else
     // the browser lays it out with the font's natural advances and the line drifts across its
@@ -2870,11 +2654,10 @@ class FigmaLayeredSvgTest {
           ),
       )
     val svg = render(layout, semantics = semantics, density = 2f)
-    assertTrue("expected letter-spacing in $svg", svg.contains("""letter-spacing="1""""))
+    assertTrue(svg.contains("""letter-spacing="1""""), "expected letter-spacing in $svg")
   }
 
-  @Test
-  fun zeroLetterSpacingEmitsNoAttribute() {
+  test("zero letter spacing emits no attribute") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 8, 8, 192, 40)))
     val semantics =
@@ -2894,8 +2677,7 @@ class FigmaLayeredSvgTest {
     assertFalse(render(layout, semantics = semantics, density = 2f).contains("letter-spacing"))
   }
 
-  @Test
-  fun embedFamilyNormalisesFileDerivedFacesToGoogleFamilies() {
+  test("embed family normalises file derived faces to google families") {
     // A FontListFontFamily reports its resolved face by file stem ("Roboto-Medium",
     // "NotoSerif-Regular", "DroidSansMono"); the embed resolver keys on the spaced Google family
     // with
@@ -2910,55 +2692,29 @@ class FigmaLayeredSvgTest {
     assertNull(FigmaLayeredSvg.embedFamily("cursive", "Roboto"))
   }
 
-  private fun textBaselineY(svg: String): Double =
-    Regex("""<text [^>]*\by="([0-9.]+)"""").find(svg)!!.groupValues[1].toDouble()
-
-  private fun textNodeWith(lineHeight: String?): String {
-    val layout =
-      layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 8, 8, 192, 40)))
-    val semantics =
-      ComposeSemanticsNode(
-        nodeId = "root",
-        boundsInRoot = "0,0,200,100",
-        children =
-          listOf(
-            ComposeSemanticsNode(
-              nodeId = "t",
-              boundsInRoot = "8,8,192,40",
-              text = "Hello",
-              typography = ComposeSemanticsTypography(fontSize = "16.0sp", lineHeight = lineHeight),
-            ),
-          ),
-      )
-    return render(layout, semantics = semantics)
-  }
-
-  @Test
-  fun textBaselineSitsBelowBareAscentAndWithinItsBox() {
+  test("text baseline sits below bare ascent and within its box") {
     // The baseline must land inside the text box (top=8, bottom=40) and *below* the old flat
     // `top + 0.8·fontSize` heuristic (8 + 12.8 = 20.8) — Compose draws the baseline lower because
     // the
     // line-height leading is split above the first line. With fontSize 16 + lineHeight 24 the model
     // is 8 + halfLeading((24 - 16·1.17)/2 = 2.64) + ascent(16·0.93 = 14.88) ≈ 25.5.
     val y = textBaselineY(textNodeWith(lineHeight = "24.0sp"))
-    assertTrue("baseline $y must be below the bare-0.8em heuristic (20.8)", y > 20.8)
-    assertTrue("baseline $y must stay within the box bottom (40)", y < 40.0)
-    assertTrue("baseline $y must be near the leading+ascent model (~25.5)", y in 24.5..26.5)
+    assertTrue(y > 20.8, "baseline $y must be below the bare-0.8em heuristic (20.8)")
+    assertTrue(y < 40.0, "baseline $y must stay within the box bottom (40)")
+    assertTrue(y in 24.5..26.5, "baseline $y must be near the leading+ascent model (~25.5)")
   }
 
-  @Test
-  fun largerLineHeightLowersTheBaseline() {
+  test("larger line height lowers the baseline") {
     // More leading pushes the first line's baseline down (the extra space is split above it).
     val tight = textBaselineY(textNodeWith(lineHeight = "18.0sp"))
     val loose = textBaselineY(textNodeWith(lineHeight = "28.0sp"))
     assertTrue(
-      "looser line height ($loose) must lower the baseline vs tight ($tight)",
       loose > tight,
+      "looser line height ($loose) must lower the baseline vs tight ($tight)",
     )
   }
 
-  @Test
-  fun lineHeightToPxParsesSpAndEm() {
+  test("line height to px parses sp and em") {
     assertEquals(24.0, FigmaSvgModel.lineHeightToPx("24.0sp", "16.0sp", 1f)!!, 1e-9)
     assertEquals(48.0, FigmaSvgModel.lineHeightToPx("24.0sp", "16.0sp", 2f)!!, 1e-9)
     // em is relative to the resolved font size: 1.5em × 16sp = 24px at density 1.
@@ -2967,8 +2723,7 @@ class FigmaLayeredSvgTest {
     assertNull(FigmaSvgModel.lineHeightToPx("weird", "16.0sp", 1f))
   }
 
-  @Test
-  fun resolveFamilyMapsSansGenericToDefaultButKeepsRealFaces() {
+  test("resolve family maps sans generic to default but keeps real faces") {
     assertEquals("Roboto", FigmaLayeredSvg.resolveFamily(null, "Roboto"))
     assertEquals("Roboto", FigmaLayeredSvg.resolveFamily("sans-serif", "Roboto"))
     assertEquals("Roboto", FigmaLayeredSvg.resolveFamily("SANS-SERIF", "Roboto"))
@@ -2976,8 +2731,7 @@ class FigmaLayeredSvgTest {
     assertEquals("Lobster", FigmaLayeredSvg.resolveFamily("Lobster", "Roboto"))
   }
 
-  @Test
-  fun defaultFamilySentinelClassifiesAsUnstatedRatherThanAConcreteFace() {
+  test("default family sentinel classifies as unstated rather than a concrete face") {
     // Issue #3209: an Android capture of `FontFamily.Default` writes the sentinel's `toString()`,
     // not a face name. Emitting it verbatim gave `font-family="FontFamily.Default, sans-serif"`
     // (a first name that resolves nowhere) and made the embed path hunt for `Font Family.Default`.
@@ -2993,8 +2747,7 @@ class FigmaLayeredSvgTest {
     assertEquals("Roboto", FigmaLayeredSvg.embedFamily("", "Roboto"))
   }
 
-  @Test
-  fun resolveFamilyKeepsMeaningfulGenericsSoSerifStaysSerif() {
+  test("resolve family keeps meaningful generics so serif stays serif") {
     // The sans default must NOT swallow serif/monospace — that's what erased specimen identity.
     assertEquals("serif", FigmaLayeredSvg.resolveFamily("serif", "Roboto"))
     assertEquals("monospace", FigmaLayeredSvg.resolveFamily("monospace", "Roboto"))
@@ -3003,8 +2756,7 @@ class FigmaLayeredSvgTest {
     assertEquals("fantasy", FigmaLayeredSvg.resolveFamily("fantasy", "Roboto"))
   }
 
-  @Test
-  fun concreteTextFamilyCarriesAStyleGenericFallbackSoItNeverRendersAsSerif() {
+  test("concrete text family carries a style generic fallback so it never renders as serif") {
     // A concrete face with no embedded @font-face fell back to the viewer's default *serif* in
     // Chromium/Figma (the visible bug). It must now carry a style-correct generic fallback.
     assertEquals(
@@ -3023,8 +2775,7 @@ class FigmaLayeredSvgTest {
     assertEquals("monospace", FigmaLayeredSvg.withGenericFallback("monospace"))
   }
 
-  @Test
-  fun textEmitsTheGenericFallbackInline() {
+  test("text emits the generic fallback inline") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 8, 8, 192, 40)))
     val semantics =
@@ -3044,13 +2795,12 @@ class FigmaLayeredSvgTest {
       )
     val svg = render(layout, semantics = semantics)
     assertTrue(
-      "concrete text family must carry a generic fallback",
       svg.contains("""font-family="Roboto-Regular, sans-serif""""),
+      "concrete text family must carry a generic fallback",
     )
   }
 
-  @Test
-  fun annotatedTextEmitsStyledTspansAcrossWrappedLines() {
+  test("annotated text emits styled tspans across wrapped lines") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 10, 10, 190, 90)))
     val semantics =
@@ -3110,8 +2860,7 @@ class FigmaLayeredSvgTest {
    * graphics-layer-scaled `Text` has to scale the spans as well as the base run — otherwise the
    * baselines shrink while the styled glyphs stay full size and overflow their line (#2901 review).
    */
-  @Test
-  fun annotatedTextSpansScaleWithADrawTimeTransform() {
+  test("annotated text spans scale with a draw time transform") {
     val text =
       LayoutInspectorNode(
         nodeId = "Text",
@@ -3169,15 +2918,14 @@ class FigmaLayeredSvgTest {
     val svg = render(layout, semantics = semantics)
     // Every emitted font-size is halved — the base run and both span overrides — and so are the
     // per-line baselines (20 → 10, 44 → 22, against the layer's top at y=10).
-    assertTrue("base run scales:\n$svg", svg.contains("""<text font-size="8""""))
-    assertTrue("16sp span scales:\n$svg", svg.contains("""y="20" font-size="8""""))
-    assertTrue("12sp span scales:\n$svg", svg.contains("""y="32" font-size="6""""))
-    assertFalse("no un-scaled span size survives:\n$svg", svg.contains("""font-size="12""""))
-    assertFalse("no un-scaled base size survives:\n$svg", svg.contains("""font-size="16""""))
+    assertTrue(svg.contains("""<text font-size="8""""), "base run scales:\n$svg")
+    assertTrue(svg.contains("""y="20" font-size="8""""), "16sp span scales:\n$svg")
+    assertTrue(svg.contains("""y="32" font-size="6""""), "12sp span scales:\n$svg")
+    assertFalse(svg.contains("""font-size="12""""), "no un-scaled span size survives:\n$svg")
+    assertFalse(svg.contains("""font-size="16""""), "no un-scaled base size survives:\n$svg")
   }
 
-  @Test
-  fun annotatedTextKeepsEllipsisOnTheFinalStyledLine() {
+  test("annotated text keeps ellipsis on the final styled line") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 10, 10, 190, 90)))
     val semantics =
@@ -3230,8 +2978,7 @@ class FigmaLayeredSvgTest {
     assertFalse(svg.contains(">trunc</tspan>"))
   }
 
-  @Test
-  fun wrappedTextEmitsOnePositionedTspanPerLineInsteadOfOneBaseline() {
+  test("wrapped text emits one positioned tspan per line instead of one baseline") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 10, 10, 190, 90)))
     val semantics =
@@ -3260,14 +3007,13 @@ class FigmaLayeredSvgTest {
       )
     val svg = render(layout, semantics = semantics)
     // Two positioned tspans at layer origin (10,10) + each line's offset — not one collapsed line.
-    assertTrue("line 1 tspan", svg.contains("""<tspan x="10" y="30">Outlined</tspan>"""))
-    assertTrue("line 2 tspan", svg.contains("""<tspan x="10" y="54">card</tspan>"""))
+    assertTrue(svg.contains("""<tspan x="10" y="30">Outlined</tspan>"""), "line 1 tspan")
+    assertTrue(svg.contains("""<tspan x="10" y="54">card</tspan>"""), "line 2 tspan")
     // The single-baseline form must not also be emitted for this node.
-    assertFalse("no collapsed single line", svg.contains(""">Outlined card</text>"""))
+    assertFalse(svg.contains(""">Outlined card</text>"""), "no collapsed single line")
   }
 
-  @Test
-  fun singleLineTextKeepsThePlainBaselineForm() {
+  test("single line text keeps the plain baseline form") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 8, 8, 192, 40)))
     val semantics =
@@ -3285,12 +3031,11 @@ class FigmaLayeredSvgTest {
           ),
       )
     val svg = render(layout, semantics = semantics)
-    assertFalse("no tspan for single-line text", svg.contains("<tspan"))
-    assertTrue("plain baseline text", svg.contains(">Hi</text>"))
+    assertFalse(svg.contains("<tspan"), "no tspan for single-line text")
+    assertTrue(svg.contains(">Hi</text>"), "plain baseline text")
   }
 
-  @Test
-  fun singleLineEllipsisUsesTheCapturedVisibleRun() {
+  test("single line ellipsis uses the captured visible run") {
     val layout =
       layoutNode("Screen", 0, 0, 240, 80, children = listOf(layoutNode("Text", 8, 8, 160, 48)))
     val semantics =
@@ -3332,13 +3077,12 @@ class FigmaLayeredSvgTest {
       ),
     )
     assertFalse(
-      "full source string must not overflow its measured slot",
       svg.contains("Effectenbeurszaal"),
+      "full source string must not overflow its measured slot",
     )
   }
 
-  @Test
-  fun embedFamilyMapsGenericsToConcreteEmbeddableFaces() {
+  test("embed family maps generics to concrete embeddable faces") {
     // sans generics ride the default embedded face; serif/monospace get a real same-style face.
     assertEquals("Roboto", FigmaLayeredSvg.embedFamily(null, "Roboto"))
     assertEquals("Roboto", FigmaLayeredSvg.embedFamily("sans-serif", "Roboto"))
@@ -3353,8 +3097,7 @@ class FigmaLayeredSvgTest {
     assertEquals("Lobster", FigmaLayeredSvg.embedFamily("Lobster", "Roboto"))
   }
 
-  @Test
-  fun embeddedFontFacesEmitAtFontFaceAndNameTheText() {
+  test("embedded font faces emit at font face and name the text") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 8, 8, 192, 40)))
     val semantics =
@@ -3379,27 +3122,25 @@ class FigmaLayeredSvgTest {
         FigmaLayeredSvg.Options(defaultFontFamily = "Roboto"),
         listOf(FigmaSvgFontFace("Roboto", 400, italic = false, dataBase64 = "QUJD")),
       )
-    assertTrue("must emit an @font-face", svg.contains("@font-face"))
-    assertTrue("face names the family", svg.contains("font-family:'Roboto'"))
-    assertTrue("face embeds the woff2 data URI", svg.contains("data:font/woff2;base64,QUJD"))
-    assertTrue("face declares the format", svg.contains("format('woff2')"))
+    assertTrue(svg.contains("@font-face"), "must emit an @font-face")
+    assertTrue(svg.contains("font-family:'Roboto'"), "face names the family")
+    assertTrue(svg.contains("data:font/woff2;base64,QUJD"), "face embeds the woff2 data URI")
+    assertTrue(svg.contains("format('woff2')"), "face declares the format")
     // The generic-family text now names the embedded face rather than inheriting bare sans-serif.
-    assertTrue("text uses the embedded family", svg.contains("""font-family="Roboto""""))
+    assertTrue(svg.contains("""font-family="Roboto""""), "text uses the embedded family")
     assertFalse(
-      "root no longer defaults to sans-serif",
       svg.contains("""font-family="sans-serif""""),
+      "root no longer defaults to sans-serif",
     )
   }
 
-  @Test
-  fun noFontFacesKeepsTheVectorOnlySansSerifDefault() {
+  test("no font faces keeps the vector only sans serif default") {
     val svg = render(layoutNode("Screen", 0, 0, 100, 100))
     assertFalse(svg.contains("@font-face"))
     assertTrue(svg.contains("""font-family="sans-serif""""))
   }
 
-  @Test
-  fun embeddedFontFaceFamilyIsXmlEscapedInTheStyleBlock() {
+  test("embedded font face family is xml escaped in the style block") {
     // The `@font-face` family rides inside `<defs><style>`, whose content is XML character data —
     // so
     // a family carrying `&`/`<`/`>` must be entity-escaped there too, not just CSS-escaped, or the
@@ -3413,20 +3154,19 @@ class FigmaLayeredSvgTest {
       )
     val style = svg.substringAfter("<style>").substringBefore("</style>")
     assertTrue(
-      "family is entity-escaped inside <style>",
       style.contains("font-family:'Ampersand &amp; Co &lt;b&gt;'"),
+      "family is entity-escaped inside <style>",
     )
-    assertFalse("no raw < survives in the style block", style.contains('<'))
-    assertFalse("no raw > survives in the style block", style.contains('>'))
+    assertFalse(style.contains('<'), "no raw < survives in the style block")
+    assertFalse(style.contains('>'), "no raw > survives in the style block")
     assertFalse(
-      "no bare & survives in the style block",
       style.contains(Regex("&(?!amp;|lt;|gt;|quot;|apos;)")),
+      "no bare & survives in the style block",
     )
     assertWellFormedXml(svg)
   }
 
-  @Test
-  fun hostileStringsInEveryTextSurfaceStillParseAsXml() {
+  test("hostile strings in every text surface still parse as xml") {
     // Layer names, theme-token labels, straight `<text>`, and curved `<textPath>` runs are all
     // attacker-influenced — a composable name or a `Text("<b>&…")` can carry any character. This is
     // the whole-document regression guard: every escape site (`escape`/`escapeAttr`/the `<style>`
@@ -3498,8 +3238,7 @@ class FigmaLayeredSvgTest {
     assertWellFormedXml(svg)
   }
 
-  @Test
-  fun textAttachesDespiteOffByOneBoundsSkew() {
+  test("text attaches despite off by one bounds skew") {
     // Regression: semantics bounds truncate to Int while layout bounds round, so the same node can
     // differ by up to 1px per edge. Exact-key matching dropped the text; tolerant matching keeps
     // it.
@@ -3520,11 +3259,10 @@ class FigmaLayeredSvgTest {
           ),
       )
     val svg = render(layout, semantics = semantics)
-    assertTrue("text must still attach despite off-by-one bounds", svg.contains(">Hello</text>"))
+    assertTrue(svg.contains(">Hello</text>"), "text must still attach despite off-by-one bounds")
   }
 
-  @Test
-  fun textAttachesThroughItsOuterClickableModifierBounds() {
+  test("text attaches through its outer clickable modifier bounds") {
     // Jetchat's emoji cells expose the full 42dp click target to semantics, while the layout
     // node's own bounds are the inner padded glyph box. Matching only node bounds dropped every
     // supplementary-plane emoji from the SVG even though semantics captured them.
@@ -3554,12 +3292,11 @@ class FigmaLayeredSvgTest {
       )
 
     val svg = render(layout, semantics = semantics)
-    assertTrue("surrogate-pair emoji text must remain editable", svg.contains(">😀</text>"))
-    assertTrue("text uses the inner layout origin", svg.contains("""<text x="20""""))
+    assertTrue(svg.contains(">😀</text>"), "surrogate-pair emoji text must remain editable")
+    assertTrue(svg.contains("""<text x="20""""), "text uses the inner layout origin")
   }
 
-  @Test
-  fun textIsNotAttachedToAWildlyDifferentNode() {
+  test("text is not attached to a wildly different node") {
     // A text node far from any layout node must not be force-attached (tolerance is tight).
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Box", 8, 8, 192, 40)))
@@ -3577,11 +3314,10 @@ class FigmaLayeredSvgTest {
           ),
       )
     val svg = render(layout, semantics = semantics)
-    assertFalse("far-away text must not be attached", svg.contains("Elsewhere"))
+    assertFalse(svg.contains("Elsewhere"), "far-away text must not be attached")
   }
 
-  @Test
-  fun namedThemeColorIsAnnotatedOnTheLayer() {
+  test("named theme color is annotated on the layer") {
     val svg =
       render(
         layoutNode(
@@ -3599,8 +3335,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("primary"))
   }
 
-  @Test
-  fun namedColorLookupIsCaseInsensitive() {
+  test("named color lookup is case insensitive") {
     val svg =
       render(
         layoutNode(
@@ -3616,16 +3351,14 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("""data-token="primary""""))
   }
 
-  @Test
-  fun layerNameIsXmlAttributeEscaped() {
+  test("layer name is xml attribute escaped") {
     val svg = render(layoutNode("""Weird"<Name>&""", 0, 0, 10, 10))
     assertTrue(svg.contains("&quot;"))
     assertTrue(svg.contains("&lt;"))
     assertFalse(svg.contains("""id="Weird"<Name>&""""))
   }
 
-  @Test
-  fun pxCornerRadiusThatCannotBeReadAsDpFallsBackToSharpRect() {
+  test("px corner radius that cannot be read as dp falls back to sharp rect") {
     val svg =
       render(
         layoutNode(
@@ -3642,8 +3375,7 @@ class FigmaLayeredSvgTest {
     assertTrue(svg.contains("<rect"))
   }
 
-  @Test
-  fun viewBoxIsUnionOfDrawingLayersPlusPadding() {
+  test("view box is union of drawing layers plus padding") {
     // Grouping-only root (no tokens/text) must not constrain the canvas; the filled child does.
     val svg =
       render(
@@ -3667,11 +3399,10 @@ class FigmaLayeredSvgTest {
         ),
       )
     // extent x:[10..110] y:[20..220]; +16 padding each side → 132 x 232
-    assertTrue(svg, svg.contains("""viewBox="0 0 132 232""""))
+    assertTrue(svg.contains("""viewBox="0 0 132 232""""), svg)
   }
 
-  @Test
-  fun colorParsingHelpers() {
+  test("color parsing helpers") {
     val opaque = FigmaSvgModel.argbToColor("#FF6750A4", emptyMap())
     assertEquals("#6750A4", opaque?.hex)
     assertEquals(1.0, opaque?.opacity!!, 0.0001)
@@ -3681,8 +3412,7 @@ class FigmaLayeredSvgTest {
     assertNull(FigmaSvgModel.argbToColor("#GGGGGG", emptyMap()))
   }
 
-  @Test
-  fun outputIsDeterministic() {
+  test("output is deterministic") {
     val layout =
       layoutNode(
         "Screen",
@@ -3696,8 +3426,7 @@ class FigmaLayeredSvgTest {
     assertEquals(render(layout), render(layout))
   }
 
-  @Test
-  fun opaqueComponentBecomesAnImagePlaceholderAndRasterTarget() {
+  test("opaque component becomes an image placeholder and raster target") {
     // A screen that is mostly vector (a Surface) with one opaque component (an Image) that must be
     // rendered rather than vectorised — the hybrid the design workflow wants.
     val layout =
@@ -3728,8 +3457,7 @@ class FigmaLayeredSvgTest {
     assertEquals(180, target.right)
   }
 
-  @Test
-  fun opaqueNodeDropsItsSubtree() {
+  test("opaque node drops its subtree") {
     // An Icon with vector-looking children still rasterises as one image — its subtree is replaced.
     val layout =
       LayoutInspectorPayload(
@@ -3757,11 +3485,10 @@ class FigmaLayeredSvgTest {
         FigmaSvgModel.from(layout, rasterComponents = FigmaSvgModel.DEFAULT_RASTER_COMPONENTS),
       )
     assertTrue(svg.contains("<image "))
-    assertFalse("opaque subtree must not emit its inner nodes", svg.contains("InnerVector"))
+    assertFalse(svg.contains("InnerVector"), "opaque subtree must not emit its inner nodes")
   }
 
-  @Test
-  fun hybridIsOptInSoDefaultExportIsVectorOnly() {
+  test("hybrid is opt in so default export is vector only") {
     // The pure model default stays vector-only: `from(...)` only emits <image> refs when a caller
     // opts in with `rasterComponents`. The daemon producer opts in (and crops the PNGs those refs
     // point at) only when it has the captured frame to crop from — a model-only caller with no
@@ -3772,8 +3499,7 @@ class FigmaLayeredSvgTest {
     assertTrue(model.rasterTargets.isEmpty())
   }
 
-  @Test
-  fun rasterComponentSetIsConfigurable() {
+  test("raster component set is configurable") {
     val layout = LayoutInspectorPayload(layoutNode("SparklineChartXyz", 0, 0, 100, 40))
     // A custom set that only rasterises "Gauge" → this Chart stays vector (no <image>).
     val vectorOnly = FigmaSvgModel.from(layout, rasterComponents = setOf("Gauge"))
@@ -3786,8 +3512,7 @@ class FigmaLayeredSvgTest {
     assertEquals(1, hybrid.rasterTargets.size)
   }
 
-  @Test
-  fun defaultRasterHrefSanitizesNodeId() {
+  test("default raster href sanitizes node id") {
     assertEquals("figma-raster/node_12_.png", FigmaSvgModel.defaultRasterHref("node:12/"))
   }
 
@@ -3799,8 +3524,7 @@ class FigmaLayeredSvgTest {
    * overlapped into one merged blob (issue #2615). The captured `transform` scales every measured
    * signal into drawn space so the export lands on the rect the render actually painted.
    */
-  @Test
-  fun anEdgeScaledItemGrowsOnlyToItsScaledMeasuredSize() {
+  test("an edge scaled item grows only to its scaled measured size") {
     // size 203×64 at scale 0.5 → drawn 102×32, centred on the item's own bounds (100..190, 60..90).
     val item =
       LayoutInspectorNode(
@@ -3820,16 +3544,15 @@ class FigmaLayeredSvgTest {
         children = listOf(item),
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(list)))
-    assertTrue("grown to the scaled width, not 203:\n$svg", svg.contains("""width="102""""))
-    assertTrue("grown to the scaled height, not 64:\n$svg", svg.contains("""height="32""""))
+    assertTrue(svg.contains("""width="102""""), "grown to the scaled width, not 203:\n$svg")
+    assertTrue(svg.contains("""height="32""""), "grown to the scaled height, not 64:\n$svg")
     // Centred on the bounds: (100+190-102)/2 = 94, (60+90-32)/2 = 59.
-    assertTrue(svg, svg.contains("""x="94"""") && svg.contains("""y="59""""))
+    assertTrue(svg.contains("""x="94"""") && svg.contains("""y="59""""), svg)
     // The corner radius rides the same scale — 26dp × 0.5.
-    assertTrue("corner radius scales with the box:\n$svg", svg.contains("""rx="13""""))
+    assertTrue(svg.contains("""rx="13""""), "corner radius scales with the box:\n$svg")
   }
 
-  @Test
-  fun anUnscaledItemStillGrowsToItsFullMeasuredSize() {
+  test("an unscaled item still grows to its full measured size") {
     // The identity transform must leave the pre-existing Wear `Button`/`Card` growth untouched.
     val item =
       LayoutInspectorNode(
@@ -3848,11 +3571,10 @@ class FigmaLayeredSvgTest {
         children = listOf(item),
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(list)))
-    assertTrue(svg, svg.contains("""width="203"""") && svg.contains("""height="64""""))
+    assertTrue(svg.contains("""width="203"""") && svg.contains("""height="64""""), svg)
   }
 
-  @Test
-  fun anItemPlacedPastTheParentEdgeIsNotPulledBackIntoView() {
+  test("an item placed past the parent edge is not pulled back into view") {
     // A list item scrolled past the viewport bottom is placed outside its parent on purpose. The
     // parent clamp used to drag the grown shape back inside, dropping it on top of the item above;
     // growth may only inflate the node's own placement (issue #2615).
@@ -3874,8 +3596,8 @@ class FigmaLayeredSvgTest {
       )
     val svg = FigmaLayeredSvg.render(FigmaSvgModel.from(LayoutInspectorPayload(list)))
     // Grown 40 tall and centred on 230..260 → y=225; NOT yanked up to the parent's 227-40=187.
-    assertTrue("stays where it was placed:\n$svg", svg.contains("""y="225""""))
-    assertFalse("must not be clamped into the viewport:\n$svg", svg.contains("""y="187""""))
+    assertTrue(svg.contains("""y="225""""), "stays where it was placed:\n$svg")
+    assertFalse(svg.contains("""y="187""""), "must not be clamped into the viewport:\n$svg")
   }
 
   /**
@@ -3886,8 +3608,7 @@ class FigmaLayeredSvgTest {
    * shape `createGoogleSansFlexTypography()` produces and the one a per-face `@font-face`
    * descriptor cannot express.
    */
-  @Test
-  fun capturedVariationAxesReachTheText() {
+  test("captured variation axes reach the text") {
     val layout =
       layoutNode(
         "Screen",
@@ -3928,20 +3649,19 @@ class FigmaLayeredSvgTest {
       )
 
     assertTrue(
-      "the title run carries its own axes, tag-quoted for CSS",
       svg.contains(
         """style="font-variation-settings:&apos;GRAD&apos; 0.0,&apos;ROND&apos; 100.0,&apos;opsz&apos; 9.0,&apos;wght&apos; 750.0"""",
       ),
+      "the title run carries its own axes, tag-quoted for CSS",
     )
     assertTrue(
-      "the body run keeps 520, not the title's 750",
       svg.contains("&apos;wght&apos; 520.0"),
+      "the body run keeps 520, not the title's 750",
     )
   }
 
   /** A face with no axes is the common case and must not gain an empty declaration. */
-  @Test
-  fun aCaptureWithNoAxesDeclaresNone() {
+  test("a capture with no axes declares none") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("T", 0, 0, 200, 40)))
     val semantics =
@@ -3964,15 +3684,14 @@ class FigmaLayeredSvgTest {
         FigmaSvgModel.from(LayoutInspectorPayload(layout), ComposeSemanticsPayload(semantics)),
       )
 
-    assertFalse("no empty declaration", svg.contains("font-variation-settings"))
+    assertFalse(svg.contains("font-variation-settings"), "no empty declaration")
   }
 
   /**
    * A label the capture could not produce cleanly is dropped rather than converted into a
    * declaration a viewer cannot parse — the export then names no axes, as it did before.
    */
-  @Test
-  fun anUnparseableAxisLabelIsDropped() {
+  test("an unparseable axis label is dropped") {
     val layout =
       layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("T", 0, 0, 200, 40)))
     val semantics =
@@ -3999,8 +3718,8 @@ class FigmaLayeredSvgTest {
         FigmaSvgModel.from(LayoutInspectorPayload(layout), ComposeSemanticsPayload(semantics)),
       )
 
-    assertFalse("nothing is declared", svg.contains("font-variation-settings"))
-    assertFalse("and nothing escapes into the stylesheet", svg.contains("display:none"))
+    assertFalse(svg.contains("font-variation-settings"), "nothing is declared")
+    assertFalse(svg.contains("display:none"), "and nothing escapes into the stylesheet")
   }
 
   /**
@@ -4008,90 +3727,233 @@ class FigmaLayeredSvgTest {
    * `@font-face` selects both and a per-face descriptor could carry one of their tuples — which is
    * the shape `createGoogleSansFlexTypography()` produces for all seven Glimmer roles.
    */
-  @Test
-  fun eachRunCarriesItsOwnVariationAxes() {
+  test("each run carries its own variation axes") {
     val svg = FigmaLayeredSvg.render(twoAxisRunModel(), FigmaLayeredSvg.Options())
 
     assertTrue(
-      "the title run keeps its own axes",
       svg.contains("""style="font-variation-settings:&apos;wght&apos; 750""""),
+      "the title run keeps its own axes",
     )
     assertTrue(
-      "the body run keeps its own axes",
       svg.contains("""style="font-variation-settings:&apos;wght&apos; 520""""),
+      "the body run keeps its own axes",
     )
   }
 
   /** A static face has no axes to name, and an empty declaration is not valid CSS. */
-  @Test
-  fun aRunWithNoAxesDeclaresNone() {
+  test("a run with no axes declares none") {
     val svg =
       FigmaLayeredSvg.render(
         twoAxisRunModel(titleAxes = "", bodyAxes = ""),
         FigmaLayeredSvg.Options(),
       )
 
-    assertFalse("no empty declaration", svg.contains("font-variation-settings"))
+    assertFalse(svg.contains("font-variation-settings"), "no empty declaration")
   }
 
   /**
    * The value reaches the emitter from a producer and lands in a `style` attribute, where a stray
    * `;` or `}` would end the declaration and leave the rest as garbage.
    */
-  @Test
-  fun aVariationValueThatIsNotAnAxisListIsNotEmitted() {
+  test("a variation value that is not an axis list is not emitted") {
     val svg =
       FigmaLayeredSvg.render(
         twoAxisRunModel(titleAxes = "'wght' 750;} body{display:none"),
         FigmaLayeredSvg.Options(),
       )
 
-    assertFalse("the declaration is not broken out of", svg.contains("display:none"))
+    assertFalse(svg.contains("display:none"), "the declaration is not broken out of")
     assertFalse(
-      "nothing is declared for that run",
       svg.contains("font-variation-settings:&apos;wght&apos; 750;"),
+      "nothing is declared for that run",
     )
   }
+}
 
-  /**
-   * Two text layers in one tree, same family/weight/style, different axes — the collapse case a
-   * `@font-face` descriptor cannot express.
-   */
-  private fun twoAxisRunModel(
-    titleAxes: String = "'wght' 750",
-    bodyAxes: String = "'wght' 520",
-  ): FigmaSvgModel {
-    fun run(name: String, top: Int, content: String, axes: String) =
-      FigmaSvgLayer(
-        name = name,
-        left = 0,
-        top = top,
-        right = 200,
-        bottom = top + 40,
-        text =
-          FigmaSvgText(
-            content = content,
-            fontSizePx = 30.0,
-            fontFamily = "Google Sans Flex",
-            fontWeight = 400,
-            variationSettings = axes,
-          ),
-      )
-    return FigmaSvgModel(
-      root =
-        FigmaSvgLayer(
-          name = "root",
-          left = 0,
-          top = 0,
-          right = 200,
-          bottom = 80,
-          children = listOf(run("title", 0, "Title", titleAxes), run("body", 40, "Body", bodyAxes)),
-        ),
-      minX = 0,
-      minY = 0,
-      width = 200,
-      height = 80,
-      padding = 0,
+private fun bounds(l: Int, t: Int, r: Int, b: Int) = LayoutInspectorBounds(l, t, r, b)
+
+/**
+ * Parses [svg] with a namespace-aware XML parser and fails the test if it isn't well-formed. The
+ * layered export is meant to round-trip through Figma / Illustrator, which read the `.svg` as XML
+ * (strict), not through Chromium's lenient HTML parser — so an unescaped `&`/`<` anywhere (a
+ * `<text>`, an attribute, or the `@font-face` `<style>` block) is a hard import failure, not a
+ * cosmetic one. The document declares no DTD, so parsing pulls no external entities.
+ */
+private fun assertWellFormedXml(svg: String) {
+  val builder = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+  builder.newDocumentBuilder().parse(ByteArrayInputStream(svg.toByteArray(Charsets.UTF_8)))
+}
+
+private fun layoutNode(
+  component: String,
+  l: Int,
+  t: Int,
+  r: Int,
+  b: Int,
+  tokens: ComposeSemanticsTokens? = null,
+  modifiers: List<LayoutInspectorModifier> = emptyList(),
+  children: List<LayoutInspectorNode> = emptyList(),
+) =
+  LayoutInspectorNode(
+    nodeId = component,
+    component = component,
+    bounds = bounds(l, t, r, b),
+    size = LayoutInspectorSize(r - l, b - t),
+    modifiers = modifiers,
+    tokens = tokens,
+    children = children,
+  )
+
+private fun render(
+  layout: LayoutInspectorNode,
+  semantics: ComposeSemanticsNode? = null,
+  colorNames: Map<String, String> = emptyMap(),
+  density: Float = 1f,
+): String {
+  val model =
+    FigmaSvgModel.from(
+      layout = LayoutInspectorPayload(layout),
+      semantics = semantics?.let { ComposeSemanticsPayload(it) },
+      colorNames = colorNames,
+      density = density,
     )
+  return FigmaLayeredSvg.render(model)
+}
+
+/** Every `url(#…)` a shape points at, and every `<linearGradient id="…">` the doc defines. */
+private fun gradientRefs(svg: String) =
+  Regex("""url\(#(g[fs]-[^)]+)\)""").findAll(svg).map { it.groupValues[1] }.toList()
+
+private fun gradientDefIds(svg: String) =
+  Regex("""<linearGradient id="([^"]+)"""").findAll(svg).map { it.groupValues[1] }.toList()
+
+/**
+ * A `url(#…)` that names no def paints nothing at all, so the gradient silently disappears — which
+ * is the very failure #2852 is about. Asserting the *prefix* of the reference isn't enough to catch
+ * that; the id has to actually resolve.
+ */
+private fun assertGradientReferencesResolve(svg: String) {
+  val defs = gradientDefIds(svg)
+  val refs = gradientRefs(svg)
+  assertTrue(refs.isNotEmpty(), "expected at least one gradient reference in\n$svg")
+  for (ref in refs) {
+    assertTrue(defs.contains(ref), "`url(#$ref)` resolves to no def (defs: $defs)\n$svg")
   }
+  assertEquals(defs.size, defs.distinct().size, "def ids must be unique")
+}
+
+private fun plusVector(fromDrawCapture: Boolean) =
+  LayoutInspectorVectorGraphic(
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+    paths = listOf(LayoutInspectorVectorPath(pathData = "M11 5h2v14h-2z", fillArgb = "#FF000000")),
+    fromDrawCapture = fromDrawCapture,
+  )
+
+private fun tintModifier() =
+  LayoutInspectorModifier(name = "drawWithContent", properties = emptyMap())
+
+private fun vectorNode(
+  vector: LayoutInspectorVectorGraphic,
+  modifiers: List<LayoutInspectorModifier>,
+) =
+  LayoutInspectorPayload(
+    LayoutInspectorNode(
+      nodeId = "icon",
+      component = "Icon",
+      bounds = LayoutInspectorBounds(0, 0, 24, 24),
+      size = LayoutInspectorSize(24, 24),
+      vectorGraphic = vector,
+      modifiers = modifiers,
+    ),
+  )
+
+/** A Wear `TimeText` clock on a top-centred arc: centre (192,192), radius 160, ~28° at 270°. */
+private fun clockNode(fontFamily: String? = null) =
+  LayoutInspectorNode(
+    nodeId = "clock",
+    component = "CurvedLayoutKt",
+    bounds = bounds(0, 0, 384, 384),
+    size = LayoutInspectorSize(384, 384),
+    curvedTexts =
+      listOf(
+        LayoutInspectorCurvedText(
+          text = "10:10",
+          centerXPx = 192.0,
+          centerYPx = 192.0,
+          radiusPx = 160.0,
+          startAngleRadians = 4.4652,
+          sweepRadians = 0.4944,
+          clockwise = true,
+          fontSizePx = 30.0,
+          fontWeight = 600,
+          colorArgb = "#FFC6C6C7",
+          fontFamily = fontFamily,
+        ),
+      ),
+  )
+
+private fun textBaselineY(svg: String): Double =
+  Regex("""<text [^>]*\by="([0-9.]+)"""").find(svg)!!.groupValues[1].toDouble()
+
+private fun textNodeWith(lineHeight: String?): String {
+  val layout =
+    layoutNode("Screen", 0, 0, 200, 100, children = listOf(layoutNode("Text", 8, 8, 192, 40)))
+  val semantics =
+    ComposeSemanticsNode(
+      nodeId = "root",
+      boundsInRoot = "0,0,200,100",
+      children =
+        listOf(
+          ComposeSemanticsNode(
+            nodeId = "t",
+            boundsInRoot = "8,8,192,40",
+            text = "Hello",
+            typography = ComposeSemanticsTypography(fontSize = "16.0sp", lineHeight = lineHeight),
+          ),
+        ),
+    )
+  return render(layout, semantics = semantics)
+}
+
+/**
+ * Two text layers in one tree, same family/weight/style, different axes — the collapse case a
+ * `@font-face` descriptor cannot express.
+ */
+private fun twoAxisRunModel(
+  titleAxes: String = "'wght' 750",
+  bodyAxes: String = "'wght' 520",
+): FigmaSvgModel {
+  fun run(name: String, top: Int, content: String, axes: String) =
+    FigmaSvgLayer(
+      name = name,
+      left = 0,
+      top = top,
+      right = 200,
+      bottom = top + 40,
+      text =
+        FigmaSvgText(
+          content = content,
+          fontSizePx = 30.0,
+          fontFamily = "Google Sans Flex",
+          fontWeight = 400,
+          variationSettings = axes,
+        ),
+    )
+  return FigmaSvgModel(
+    root =
+      FigmaSvgLayer(
+        name = "root",
+        left = 0,
+        top = 0,
+        right = 200,
+        bottom = 80,
+        children = listOf(run("title", 0, "Title", titleAxes), run("body", 40, "Body", bodyAxes)),
+      ),
+    minX = 0,
+    minY = 0,
+    width = 200,
+    height = 80,
+    padding = 0,
+  )
 }

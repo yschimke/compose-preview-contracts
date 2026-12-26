@@ -1,6 +1,6 @@
 package ee.schimke.composeai.daemon.protocol
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
@@ -18,10 +18,8 @@ import kotlin.test.assertNotEquals
  * internal with them, neither is reachable from a consumer, so neither can be the thing that
  * breaks.
  */
-class ProtocolBuilderTest {
-
-  @Test
-  fun `a builder fills the same defaults the constructor did`() {
+val ProtocolBuilderTest by testSuite {
+  test("a builder fills the same defaults the constructor did") {
     val focus = FocusOverride.Builder().build()
     assertEquals(null, focus.tabIndex)
     assertEquals(false, focus.overlay)
@@ -36,8 +34,7 @@ class ProtocolBuilderTest {
     assertEquals(emptyList(), result.previewExtensions)
   }
 
-  @Test
-  fun `newBuilder round-trips every property`() {
+  test("newBuilder round-trips every property") {
     // The guarantee that makes `newBuilder()` a safe replacement for `copy()`: a property added to
     // the class and forgotten in `newBuilder` fails here rather than in a consumer, silently
     // dropped on the way across the wire.
@@ -63,8 +60,7 @@ class ProtocolBuilderTest {
     assertEquals(remote, remote.newBuilder().build())
   }
 
-  @Test
-  fun `a remote compose player id rides beside the enum and round-trips`() {
+  test("a remote compose player id rides beside the enum and round-trips") {
     val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
     val override =
       RemoteComposeOverride.Builder()
@@ -86,8 +82,7 @@ class ProtocolBuilderTest {
     assertEquals(null, legacy.playerId)
   }
 
-  @Test
-  fun `a remote compose document to replay rides as base64 and round-trips`() {
+  test("a remote compose document to replay rides as base64 and round-trips") {
     val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
     val override =
       RemoteComposeOverride.Builder()
@@ -108,8 +103,7 @@ class ProtocolBuilderTest {
     assertEquals(null, legacy.documentBase64)
   }
 
-  @Test
-  fun `newBuilder derives a modified value without touching the original`() {
+  test("newBuilder derives a modified value without touching the original") {
     val original = GestureOverride.Builder().also { it.enabled = true }.build()
     val derived = original.newBuilder().also { it.invokeLabel = "Swipe" }.build()
 
@@ -119,8 +113,7 @@ class ProtocolBuilderTest {
     assertNotEquals(original, derived)
   }
 
-  @Test
-  fun `a launch descriptor round-trips its required and optional properties`() {
+  test("a launch descriptor round-trips its required and optional properties") {
     val descriptor =
       DaemonLaunchDescriptor.Builder(
           schemaVersion = 1,
@@ -146,8 +139,7 @@ class ProtocolBuilderTest {
     assertEquals(30L, descriptor.hardTtlSeconds)
   }
 
-  @Test
-  fun `renderFinished keeps its released constructor and copy and omits an absent trace`() {
+  test("renderFinished keeps its released constructor and copy and omits an absent trace") {
     // The six-argument constructor and copy are what jars compiled before `workTrace` link
     // against; both must still build an equal value, with no trace.
     val released = RenderFinishedParams("p", "/tmp/p.png", 5L, unchanged = true)

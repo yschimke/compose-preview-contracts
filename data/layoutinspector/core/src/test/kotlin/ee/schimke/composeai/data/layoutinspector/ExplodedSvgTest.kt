@@ -1,10 +1,10 @@
 package ee.schimke.composeai.data.layoutinspector
 
+import de.infix.testBalloon.framework.core.testSuite
 import javax.xml.parsers.DocumentBuilderFactory
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import org.w3c.dom.Element
 
 /**
@@ -16,56 +16,17 @@ import org.w3c.dom.Element
  * within its plane, (c) resources are carried over exactly once, and (d) a malformed or geometry-
  * free input degrades to the untouched flat SVG rather than to a broken response.
  */
-class ExplodedSvgTest {
-
-  /**
-   * A three-level layered export: the frame's own background rect, a `Card` with a fill, and a
-   * `Text` inside it — the smallest input that exercises every plane rule.
-   */
-  private val layered =
-    """
-    <svg xmlns="http://www.w3.org/2000/svg" width="200" height="400" viewBox="0 0 200 400" font-family="sans-serif">
-    <clipPath id="deviceRound"><rect x="0" y="0" width="200" height="400" rx="24"/></clipPath>
-    <g transform="translate(0, 0)" clip-path="url(#deviceRound)">
-      <rect x="0" y="0" width="200" height="400" fill="#FFFFFF"/>
-      <g id="Card">
-        <rect x="16" y="24" width="168" height="96" rx="16" fill="#E8DEF8"/>
-        <g id="Text">
-          <text x="32" y="64" font-size="16" fill="#1D1B20">Hello</text>
-        </g>
-      </g>
-    </g>
-    </svg>
-    """
-      .trimIndent()
-
-  private fun parse(svg: String): Element =
-    DocumentBuilderFactory.newInstance()
-      .also { it.isNamespaceAware = true }
-      .newDocumentBuilder()
-      .parse(svg.byteInputStream())
-      .documentElement
-
-  private fun Element.descendants(tag: String): List<Element> {
-    val nodes = getElementsByTagNameNS("http://www.w3.org/2000/svg", tag)
-    return (0 until nodes.length).map { nodes.item(it) as Element }
-  }
-
-  private fun planes(svg: String): List<Element> =
-    parse(svg).descendants("g").filter { it.getAttribute("class") == "cp-exploded-plane" }
-
-  @Test
-  fun `splits a layered export into one plane per composable nesting level`() {
+val ExplodedSvgTest by testSuite {
+  test("splits a layered export into one plane per composable nesting level") {
     val out = ExplodedSvg.render(layered)
     val planes = planes(out)
-    assertEquals("frame + Card + Text", 3, planes.size)
+    assertEquals(3, planes.size, "frame + Card + Text")
     assertEquals(listOf("0", "1", "2"), planes.map { it.getAttribute("data-plane") })
     assertEquals("Card", planes[1].getAttribute("data-layers"))
     assertEquals("Text", planes[2].getAttribute("data-layers"))
   }
 
-  @Test
-  fun `each drawing element lands on exactly one plane`() {
+  test("each drawing element lands on exactly one plane") {
     val planes = planes(ExplodedSvg.render(layered))
     // Plane 0 is the frame's own background; the plate outline this adds is not part of the
     // source drawing, so it is excluded by class.
@@ -80,8 +41,7 @@ class ExplodedSvgTest {
     assertEquals(0, drawn(planes[2], "rect").size)
   }
 
-  @Test
-  fun `the enclosing transform and clip chain is preserved on every plane`() {
+  test("the enclosing transform and clip chain is preserved on every plane") {
     for (plane in planes(ExplodedSvg.render(layered))) {
       val wrapper = plane.descendants("g").first { it.hasAttribute("clip-path") }
       assertEquals("translate(0, 0)", wrapper.getAttribute("transform"))
@@ -89,8 +49,7 @@ class ExplodedSvgTest {
     }
   }
 
-  @Test
-  fun `a layer id rides only on the plane its own drawing belongs to`() {
+  test("a layer id rides only on the plane its own drawing belongs to") {
     val planes = planes(ExplodedSvg.render(layered))
     fun ids(plane: Element) =
       plane.descendants("g").map { it.getAttribute("id") }.filter { it.isNotBlank() }
@@ -109,8 +68,7 @@ class ExplodedSvgTest {
    * mints a second, text-shaped shadow on the plane holding its `Text` — something nothing casts in
    * the flat export.
    */
-  @Test
-  fun `an elevation filter rides only the plane holding the elevated surface`() {
+  test("an elevation filter rides only the plane holding the elevated surface") {
     val elevated =
       """
       <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
@@ -143,8 +101,7 @@ class ExplodedSvgTest {
    * rides the shallowest plane the group survives on instead, which for such a wrapper is its
    * child's.
    */
-  @Test
-  fun `an elevated wrapper that paints only through a child keeps its shadow`() {
+  test("an elevated wrapper that paints only through a child keeps its shadow") {
     val wrapper =
       """
       <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
@@ -160,13 +117,13 @@ class ExplodedSvgTest {
     val out = ExplodedSvg.render(wrapper)
     val filters =
       parse(out).descendants("g").map { it.getAttribute("filter") }.filter { it.isNotBlank() }
-    assertEquals("kept exactly once, not lost and not duplicated", 1, filters.size)
+    assertEquals(1, filters.size, "kept exactly once, not lost and not duplicated")
     assertEquals("url(#shadow-3)", filters.single())
     // It rides the plane the wrapper first appears on — the one holding the drawing it elevates.
     val planes = planes(out)
     assertTrue(
-      "the shadow is on the plane that draws the surface",
       planes.last().descendants("g").any { it.getAttribute("filter") == "url(#shadow-3)" },
+      "the shadow is on the plane that draws the surface",
     )
     // The wrapper's structural-only depth does not become a giant empty sheet. Its name is folded
     // into the next visible sheet's breadcrumb, so the nesting remains legible.
@@ -177,8 +134,7 @@ class ExplodedSvgTest {
     assertEquals("Elevated › Surface", label.textContent)
   }
 
-  @Test
-  fun `structural-only depths are folded into the next visible sheet`() {
+  test("structural-only depths are folded into the next visible sheet") {
     val structural =
       """
       <svg xmlns="http://www.w3.org/2000/svg" width="200" height="400" viewBox="0 0 200 400">
@@ -192,25 +148,23 @@ class ExplodedSvgTest {
         .trimIndent()
     val out = ExplodedSvg.render(structural)
     val planes = planes(out)
-    assertEquals("one drawing depth means one visible sheet", 1, planes.size)
+    assertEquals(1, planes.size, "one drawing depth means one visible sheet")
     assertEquals("3", planes.single().getAttribute("data-plane"))
     val labels =
       parse(out).descendants("text").filter { it.getAttribute("class") == "cp-exploded-label" }
     assertEquals(listOf("Column › Card"), labels.map { it.textContent })
   }
 
-  @Test
-  fun `a raw exploded svg fits the browser viewport without losing intrinsic dimensions`() {
+  test("a raw exploded svg fits the browser viewport without losing intrinsic dimensions") {
     val root = parse(ExplodedSvg.render(layered))
     assertEquals(root.getAttribute("viewBox").split(" ")[2], root.getAttribute("width"))
     assertEquals(root.getAttribute("viewBox").split(" ")[3], root.getAttribute("height"))
     val css = root.descendants("style").joinToString("\n") { it.textContent }
-    assertTrue("raw SVG should fit viewport width: $css", css.contains("max-width:100vw"))
-    assertTrue("raw SVG should fit viewport height: $css", css.contains("max-height:100vh"))
+    assertTrue(css.contains("max-width:100vw"), "raw SVG should fit viewport width: $css")
+    assertTrue(css.contains("max-height:100vh"), "raw SVG should fit viewport height: $css")
   }
 
-  @Test
-  fun `resources are carried over exactly once`() {
+  test("resources are carried over exactly once") {
     val root = parse(ExplodedSvg.render(layered))
     assertEquals(1, root.descendants("clipPath").size)
   }
@@ -223,8 +177,7 @@ class ExplodedSvgTest {
    * depending on how the renderer treats a dangling reference). Every plane that carries the
    * reference must therefore find the def.
    */
-  @Test
-  fun `a clip mask nested in the content tree is hoisted, not dropped`() {
+  test("a clip mask nested in the content tree is hoisted, not dropped") {
     val nestedClip =
       """
       <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
@@ -243,7 +196,7 @@ class ExplodedSvgTest {
     val out = ExplodedSvg.render(nestedClip)
     val root = parse(out)
     val defs = root.descendants("clipPath")
-    assertEquals("hoisted exactly once", 1, defs.size)
+    assertEquals(1, defs.size, "hoisted exactly once")
     assertEquals("clip-0", defs.single().getAttribute("id"))
     // …and hoisted to the root, so it is not carried inside (or dropped with) any one sheet.
     assertEquals("svg", (defs.single().parentNode as Element).localName)
@@ -257,8 +210,7 @@ class ExplodedSvgTest {
    * the column past the lowest sheet corner. An SVG has no overflow to scroll into, so a canvas
    * measured from the sheets alone would simply crop them.
    */
-  @Test
-  fun `a label pushed clear of its sheet still fits the canvas`() {
+  test("a label pushed clear of its sheet still fits the canvas") {
     val out = ExplodedSvg.render(layered, ExplodedSvg.Options(gap = 1.0))
     val root = parse(out)
     val viewBox = root.getAttribute("viewBox").split(" ").map { it.toDouble() }
@@ -268,8 +220,8 @@ class ExplodedSvgTest {
     // The nudges are what makes this a real test: with a 1-unit gap the sheets are effectively
     // stacked, so the labels can only be told apart by having been pushed down.
     val ys = labels.map { it.getAttribute("y").toDouble() }
-    assertTrue("labels were spread: $ys", ys.max() - ys.min() > 10.0)
-    for (y in ys) assertTrue("label at $y is inside the canvas (bottom $bottom)", y < bottom)
+    assertTrue(ys.max() - ys.min() > 10.0, "labels were spread: $ys")
+    for (y in ys) assertTrue(y < bottom, "label at $y is inside the canvas (bottom $bottom)")
   }
 
   /**
@@ -277,18 +229,16 @@ class ExplodedSvgTest {
    * no longer survive formatting — `(v * 1000).roundToInt()` saturates past ~2.1e6 and would
    * collapse every dimension onto the same value.
    */
-  @Test
-  fun `an absurd separation is bounded rather than overflowing the canvas`() {
+  test("an absurd separation is bounded rather than overflowing the canvas") {
     val root = parse(ExplodedSvg.render(layered, ExplodedSvg.Options(gap = 3_000_000.0)))
     val viewBox = root.getAttribute("viewBox").split(" ").map { it.toDouble() }
-    assertTrue("height is finite and sane: ${viewBox[3]}", viewBox[3] in 100.0..20_000.0)
+    assertTrue(viewBox[3] in 100.0..20_000.0, "height is finite and sane: ${viewBox[3]}")
     // Still genuinely exploded — the bound loosens the stack, it doesn't collapse it.
     val planes = planes(ExplodedSvg.render(layered, ExplodedSvg.Options(gap = 3_000_000.0)))
     assertEquals(3, planes.size)
   }
 
-  @Test
-  fun `planes are emitted back to front and separated along the page`() {
+  test("planes are emitted back to front and separated along the page") {
     val planes = planes(ExplodedSvg.render(layered))
     fun ty(plane: Element): Double =
       Regex("matrix\\(([^)]*)\\)")
@@ -298,8 +248,8 @@ class ExplodedSvgTest {
         .toDouble()
     // Deeper planes float toward the viewer, which this camera projects as further UP the page —
     // a smaller y. Document order is therefore already back-to-front (no depth sorting needed).
-    assertTrue("${ty(planes[0])} > ${ty(planes[1])}", ty(planes[0]) > ty(planes[1]))
-    assertTrue("${ty(planes[1])} > ${ty(planes[2])}", ty(planes[1]) > ty(planes[2]))
+    assertTrue(ty(planes[0]) > ty(planes[1]), "${ty(planes[0])} > ${ty(planes[1])}")
+    assertTrue(ty(planes[1]) > ty(planes[2]), "${ty(planes[1])} > ${ty(planes[2])}")
   }
 
   /**
@@ -309,8 +259,7 @@ class ExplodedSvgTest {
    * feature is not supposed to force. Pinned as a test because it is the one property a future
    * "make the projection more correct" change would quietly delete.
    */
-  @Test
-  fun `a face-on lean still separates the sheets, and stops foreshortening them`() {
+  test("a face-on lean still separates the sheets, and stops foreshortening them") {
     fun matrixOf(plane: Element): List<Double> =
       Regex("matrix\\(([^)]*)\\)")
         .find(plane.getAttribute("transform"))!!
@@ -318,7 +267,7 @@ class ExplodedSvgTest {
         .split(" ")
         .map { it.toDouble() }
     val flat = planes(ExplodedSvg.render(layered, ExplodedSvg.Options(tiltDeg = 0.0, gap = 90.0)))
-    assertTrue("still one sheet per level", flat.size == 3)
+    assertTrue(flat.size == 3, "still one sheet per level")
     val offsets = flat.map { matrixOf(it)[5] }
     assertEquals(-90.0, offsets[1] - offsets[0], 0.001)
     assertEquals(-90.0, offsets[2] - offsets[1], 0.001)
@@ -334,8 +283,7 @@ class ExplodedSvgTest {
     assertEquals(-c, b, 0.001)
   }
 
-  @Test
-  fun `the canvas grows to hold the whole stack`() {
+  test("the canvas grows to hold the whole stack") {
     fun canvas(gap: Double): List<Double> =
       parse(ExplodedSvg.render(layered, ExplodedSvg.Options(gap = gap)))
         .getAttribute("viewBox")
@@ -346,17 +294,16 @@ class ExplodedSvgTest {
     // by the same amount, not crop it.
     val tight = canvas(20.0)
     val loose = canvas(200.0)
-    assertEquals("the spin is what widens it, and that is unchanged", tight[2], loose[2], 0.01)
-    assertTrue("${loose[3]} > ${tight[3]}", loose[3] > tight[3] + 250)
+    assertEquals(tight[2], loose[2], 0.01, "the spin is what widens it, and that is unchanged")
+    assertTrue(loose[3] > tight[3] + 250, "${loose[3]} > ${tight[3]}")
     val root = parse(ExplodedSvg.render(layered))
     val viewBox = root.getAttribute("viewBox").split(" ").map { it.toDouble() }
-    assertTrue("the spin widens it past the flat 200: ${viewBox[2]}", viewBox[2] > 200)
+    assertTrue(viewBox[2] > 200, "the spin widens it past the flat 200: ${viewBox[2]}")
     assertEquals(viewBox[2], root.getAttribute("width").toDouble(), 0.01)
     assertEquals(viewBox[3], root.getAttribute("height").toDouble(), 0.01)
   }
 
-  @Test
-  fun `labels name the composables on each plane and can be turned off`() {
+  test("labels name the composables on each plane and can be turned off") {
     val labelled = parse(ExplodedSvg.render(layered))
     val texts =
       labelled.descendants("text").filter { it.getAttribute("class") == "cp-exploded-label" }
@@ -365,8 +312,7 @@ class ExplodedSvgTest {
     assertTrue(bare.descendants("text").none { it.getAttribute("class") == "cp-exploded-label" })
   }
 
-  @Test
-  fun `maxDepth folds deeper composables into the last plane`() {
+  test("maxDepth folds deeper composables into the last plane") {
     val out = ExplodedSvg.render(layered, ExplodedSvg.Options(maxDepth = 1))
     val planes = planes(out)
     assertEquals(2, planes.size)
@@ -378,8 +324,7 @@ class ExplodedSvgTest {
     )
   }
 
-  @Test
-  fun `a hoisted material icon def is a resource, not a nesting level`() {
+  test("a hoisted material icon def is a resource, not a nesting level") {
     val withDefs =
       """
       <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="160" height="48" viewBox="0 0 160 48">
@@ -405,8 +350,7 @@ class ExplodedSvgTest {
     assertEquals("menu icon", planes.single().getAttribute("data-layers"))
   }
 
-  @Test
-  fun `unparseable or geometry-free input degrades to the flat svg`() {
+  test("unparseable or geometry-free input degrades to the flat svg") {
     assertEquals("not svg at all", ExplodedSvg.render("not svg at all"))
     val noGeometry = """<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>"""
     assertEquals(noGeometry, ExplodedSvg.render(noGeometry))
@@ -414,8 +358,7 @@ class ExplodedSvgTest {
     assertEquals(html, ExplodedSvg.render(html))
   }
 
-  @Test
-  fun `a doctype is refused rather than resolved`() {
+  test("a doctype is refused rather than resolved") {
     val xxe =
       """
       <!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
@@ -427,8 +370,7 @@ class ExplodedSvgTest {
     assertEquals(xxe, ExplodedSvg.render(xxe))
   }
 
-  @Test
-  fun `the real timepicker export explodes without losing its rasters`() {
+  test("the real timepicker export explodes without losing its rasters") {
     val svg =
       """
       <svg xmlns="http://www.w3.org/2000/svg" width="486" height="486" viewBox="0 0 486 486" text-rendering="geometricPrecision" font-family="sans-serif">
@@ -458,3 +400,39 @@ class ExplodedSvgTest {
     assertEquals(listOf("Row › Column", "Box"), labels.map { it.textContent })
   }
 }
+
+/**
+ * A three-level layered export: the frame's own background rect, a `Card` with a fill, and a `Text`
+ * inside it — the smallest input that exercises every plane rule.
+ */
+private val layered =
+  """
+  <svg xmlns="http://www.w3.org/2000/svg" width="200" height="400" viewBox="0 0 200 400" font-family="sans-serif">
+  <clipPath id="deviceRound"><rect x="0" y="0" width="200" height="400" rx="24"/></clipPath>
+  <g transform="translate(0, 0)" clip-path="url(#deviceRound)">
+    <rect x="0" y="0" width="200" height="400" fill="#FFFFFF"/>
+    <g id="Card">
+      <rect x="16" y="24" width="168" height="96" rx="16" fill="#E8DEF8"/>
+      <g id="Text">
+        <text x="32" y="64" font-size="16" fill="#1D1B20">Hello</text>
+      </g>
+    </g>
+  </g>
+  </svg>
+  """
+    .trimIndent()
+
+private fun parse(svg: String): Element =
+  DocumentBuilderFactory.newInstance()
+    .also { it.isNamespaceAware = true }
+    .newDocumentBuilder()
+    .parse(svg.byteInputStream())
+    .documentElement
+
+private fun Element.descendants(tag: String): List<Element> {
+  val nodes = getElementsByTagNameNS("http://www.w3.org/2000/svg", tag)
+  return (0 until nodes.length).map { nodes.item(it) as Element }
+}
+
+private fun planes(svg: String): List<Element> =
+  parse(svg).descendants("g").filter { it.getAttribute("class") == "cp-exploded-plane" }
