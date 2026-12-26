@@ -1,0 +1,18 @@
+{
+  "agent-grant-protocol": [5, 29612],
+  "build-artifacts-protocol": [5, 48813],
+  "common-io": [5, 24936],
+  "component-catalog-protocol": [16, 977227],
+  "compose-preview-contracts-bom": [2, 10438],
+  "daemon-devices": [5, 25701],
+  "daemon-protocol": [5, 1316022],
+  "data-layoutinspector-core": [5, 584909],
+  "data-preview-overrides-core": [5, 61977],
+  "data-render-core": [5, 327102],
+  "data-theme-core": [5, 43503],
+  "deployment-protocol": [5, 72744],
+  "design-guidelines-protocol": [16, 328111],
+  "parity-issues-protocol": [5, 25387],
+  "screen-document": [16, 344474],
+  "ui-builder-protocol": [16, 3003835]
+}
